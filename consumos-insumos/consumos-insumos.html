@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8">
@@ -530,11 +530,15 @@
                 <div class="hdr-dd-head" id="hdr-user-fullname"></div>
                 <!-- Subir Excel: solo admin -->
                 <div id="hdr-opc-section" style="display:none">
-                    <label class="hdr-dd-upload" id="sap-excel-btn">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-                        <span id="sap-excel-btn-text">Subir Excel</span>
-                        <input type="file" id="sap-file-input" accept=".xlsx,.xls" style="display:none" onchange="sapSubirNuevoExcel(this)">
-                    </label>
+                    <!-- Los movimientos de MB51 ya no se suben a mano: extractor_mb51.py los
+                         deja en sap_movimientos y el worker rederiva esta tabla sola. Subir un
+                         Excel aqui seria peor que inutil: el siguiente refresco reconstruye la
+                         ventana desde SAP y borraria lo subido sin avisar. -->
+                    <div class="hdr-dd-item" id="sap-auto-info"
+                         style="cursor:default;color:var(--muted);font-size:12.5px;line-height:1.45;display:block">
+                        <strong style="color:var(--text);display:block;margin-bottom:2px">Datos de SAP: automaticos</strong>
+                        <span id="sap-auto-info-txt">Se actualizan solos desde MB51.</span>
+                    </div>
                     <div class="hdr-dd-sep"></div>
                 </div>
                 <button class="hdr-dd-item danger" onclick="doLogout()">
@@ -865,6 +869,20 @@ Chart.register(ChartDataLabels);
 
 const _IS_LOCAL = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
 const _PROXY    = _IS_LOCAL ? '' : 'https://naturisa-proxy.parragajonathan965.workers.dev';
+
+// Key de escritura de los dashboards (worker: secret WEB_API_KEY).
+//
+// Va incrustada en el HTML, que se publica en GitHub Pages: cualquiera puede leerla. Por eso
+// NO es la misma que usan el extractor y los scripts (DB_API_KEY). Esta solo abre las tablas
+// de la aplicación; sap_movimientos y /db/sap-movimientos/refrescar se validan aparte contra
+// DB_API_KEY y quedan fuera de su alcance.
+//
+// La anterior se rotó el 2026-12-11 y ya no sirve. Mientras esto siga vacío, lo que escribe
+// (estructura CeCo, reparto de centros de costo, tipo de equipo, Ha manuales) responde 401.
+// Pegar aquí el valor de WEB_API_KEY.
+// OJO: aquí _API_KEY no estaba definida en ninguna parte, así que guardar Ha manuales
+// lanzaba un ReferenceError y dejaba el modal abierto sin decir por qué.
+const _API_KEY = 'EwMoQzedelk-ZPdJ8wWhJZFYMjrUFDq9tws0FhPsVeY';
 const AUTH_URL  = _PROXY + '/bff/web/ap1/security/api/auth';
 const CODE_APP  = '55ab9cb4-c887-4f42-98ec-b90470be6613';
 // Todos los datos maestros vienen de D1 (Cloudflare Worker)
@@ -2217,90 +2235,24 @@ async function sapCargarExcelDesdeD1() {
     }
 }
 
-async function _sapSyncD1(rows) {
-    if (!rows || !rows.length) return;
-    var orderToId = {};
-    _sapCycles.forEach(function(c) {
-        if (c.controlOrderDocument && c.idCycle) orderToId[c.controlOrderDocument] = c.idCycle;
-    });
-    var filas = rows.map(function(r) {
-        return {
-            clave:             _sapRowKey(r),
-            ordenControl:      r.o  || null,
-            idCiclo:           orderToId[r.o || ''] || null,
-            documentoMaterial: r.dm || null,
-            posicionDoc:       r.pd || null,
-            codigoMaterial:    r.m  || null,
-            descripcion:       r.d  || null,
-            cantidad:          parseFloat(r.q) || null,
-            importe:           parseFloat(r.i) || null,
-            almacen:           r.a  || null,
-            unidad:            r.u  || null,
-            fecha:             r.f  || null,
-            tipoMovimiento:    r.mv || null
-        };
-    });
-    var LOTE = 500;
-    for (var i = 0; i < filas.length; i += LOTE) {
-        var resp = await fetch(_PROXY + '/db/consumo-insumos/sync', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-Api-Key': '7ZqqzEIfHRki9wAETFFgdK3R2UG8oYFJU6SRUOIA5S4' },
-            body: JSON.stringify({ filas: filas.slice(i, i + LOTE) })
-        });
-        if (!resp.ok) {
-            var txt = await resp.text();
-            throw new Error('Error al guardar, HTTP ' + resp.status + ': ' + txt);
-        }
-    }
-    console.log('[D1] sync completado:', filas.length, 'filas');
-}
+// _sapSyncD1 / _combSyncD1 se eliminaron el 2026-12-11 junto con la subida del Excel.
+// Escribían filas a mano en la tabla que ahora rederiva el worker desde sap_movimientos;
+// dejarlas a la vista era invitar a que alguien las volviera a llamar y perdiera los datos
+// en el siguiente refresco. Las reglas de filtrado y de neteo que aplicaban viven ahora en
+// worker.js (refrescarConsumoInsumosDesdeSap / refrescarConsumoCombustibleDesdeSap).
 
+// La subida manual del Excel de MB51 se retiró el 2026-12-11. Los movimientos los trae
+// extractor_mb51.py a sap_movimientos, y el worker rederiva esta tabla desde ahí
+// (POST /db/sap-movimientos/refrescar). Volver a permitir la subida sería dañino: el
+// refresco borra y reconstruye la ventana desde SAP, así que lo subido a mano
+// desaparecería en la siguiente corrida sin que nadie se entere.
+// Queda el stub por si algún handler viejo sigue apuntando aquí.
 function sapSubirNuevoExcel(input) {
-    const file = input.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = async function(e) {
-        var statusEl = document.getElementById('sap-progress');
-        try {
-            const wb      = XLSX.read(new Uint8Array(e.target.result), { type: 'array', cellDates: true });
-            const rawRows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
-            if (!rawRows.length) { alert('El archivo está vacío'); return; }
-
-            const keys         = _sapDetectRawKeys(rawRows);
-            const _allCand     = _sapNormalizeRows(rawRows, keys).filter(function(r) {
-                var al = (r.a || '').toLowerCase().trim();
-                if (/^l[1-4]/.test(al)) return false; // excluir L1, L2, L3, L4 (laboratorio)
-                if (!al.endsWith('02') && !al.endsWith('09')) return false;
-                if (r.mv && r.mv !== '261' && r.mv !== '262') return false;
-                return true;
-            });
-            var _mat02 = new Set(_allCand.filter(function(r){ return (r.a||'').toLowerCase().endsWith('02'); }).map(function(r){ return r.m; }));
-            const rows = _allCand.filter(function(r) {
-                var al = (r.a || '').toLowerCase();
-                return al.endsWith('02') || (al.endsWith('09') && _mat02.has(r.m));
-            });
-            if (!rows.length) { alert('El archivo no contiene filas de almacén tipo 02.'); return; }
-
-            statusEl.style.display = '';
-            statusEl.innerHTML = '<div style="display:flex;align-items:center;gap:8px;font-size:13.5px;color:#1e40af"><span class="spinner" style="width:14px;height:14px;border-width:2px"></span>Guardando ' + rows.length + ' filas…</div>';
-
-            await _sapSyncD1(rows);
-
-            statusEl.innerHTML = '<div style="display:flex;align-items:center;gap:8px;font-size:13.5px;color:#1e40af"><span class="spinner" style="width:14px;height:14px;border-width:2px"></span>Actualizando datos…</div>';
-            await sapCargarExcelDesdeD1();
-
-            statusEl.style.display = 'none';
-            const ts = new Date().toLocaleString('es-EC', {day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
-            _sapExcelMeta = { filename: file.name, rows: _sapExcelRows.length, savedAt: ts };
-            sapPopulateYearMonth(); sapPopulateClusterSub(); sapPopulatePiscinaCiclo();
-            sapUpdateStatus(); updateSapResults();
-            alert('✅ ' + rows.length + ' filas guardadas.\nTotal disponible: ' + _sapExcelRows.length + ' filas.');
-        } catch(ex) {
-            statusEl.style.display = 'none';
-            alert('Error al subir: ' + ex.message);
-        }
-    };
-    reader.readAsArrayBuffer(file);
+    if (input) input.value = '';
+    alert('Ya no hace falta subir el Excel.\n\n' +
+          'Los movimientos de MB51 entran solos desde SAP y estos datos se recalculan ' +
+          'a partir de ellos. Si falta información reciente, es que el extractor no ha ' +
+          'corrido todavía.');
 }
 
 
@@ -2568,7 +2520,7 @@ document.addEventListener('click', function(e) {
 function sapLimpiarDatos() {
     if (!confirm('¿Borrar los datos en memoria y recargarlos?')) return;
     _sapExcelRows=[]; _sapExcelMeta=null; _sapCycles=[]; _sapSubsFetched=new Set(); _sapPools=[];
-    document.getElementById('sap-file-input').value = '';
+    // (antes aqui se limpiaba el <input type=file> del Excel; ese control ya no existe)
     _sapRepoblateSubSelect(); sapPopulatePiscinaCiclo(); sapUpdateStatus();
     document.getElementById('sap-results').innerHTML = '<div class="empty-state"><div class="empty-icon">&#128279;</div><div>Actualizando datos…</div></div>';
     Promise.all([sapCargarCiclos(true), sapCargarPools(), sapCargarExcelDesdeD1()]).then(function() {
@@ -2603,25 +2555,13 @@ function sapUpdateStatus() {
         : '';
     el.innerHTML = '<span style="margin-right:20px">' + exPart + '</span><span>' + cyPart + haPart + '</span>';
 
-    // Ajustar botón Excel: destacado si no hay Excel, discreto si ya hay uno guardado
-    const btn     = document.getElementById('sap-excel-btn');
-    const btnText = document.getElementById('sap-excel-btn-text');
-    if (!btn || !btnText) return;
-    if (_sapExcelMeta) {
-        btn.style.background  = '#f1f5f9';
-        btn.style.color       = 'var(--muted)';
-        btn.style.border      = '1px solid var(--border)';
-        btn.onmouseover = function() { this.style.background = '#e2e8f0'; };
-        btn.onmouseout  = function() { this.style.background = '#f1f5f9'; };
-        btnText.textContent = 'Actualizar Excel';
-    } else {
-        btn.style.background  = 'var(--primary)';
-        btn.style.color       = 'white';
-        btn.style.border      = 'none';
-        btn.onmouseover = function() { this.style.opacity = '.85'; };
-        btn.onmouseout  = function() { this.style.opacity = '1'; };
-        btnText.textContent = 'Subir Excel';
-    }
+    // Ya no hay botón de Excel que ajustar: la nota del menú dice hasta cuándo llegan
+    // los datos que el extractor dejó en D1.
+    const infoTxt = document.getElementById('sap-auto-info-txt');
+    if (!infoTxt) return;
+    infoTxt.textContent = (_sapExcelMeta && _sapExcelMeta.savedAt)
+        ? _sapExcelMeta.savedAt
+        : 'Se actualizan solos desde MB51.';
 }
 
 function sapGetActiveCycles() {

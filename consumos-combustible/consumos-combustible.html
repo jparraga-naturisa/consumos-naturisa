@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8">
@@ -579,11 +579,15 @@
                             <span>Subir estructura CeCo (KS13)</span>
                             <input type="file" accept=".xlsx,.xls" style="display:none" onchange="_estrSubir(this)">
                         </label>
-                        <label class="hdr-dd-upload" id="sap-excel-btn">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-                            <span id="sap-excel-btn-text">Subir Excel</span>
-                            <input type="file" id="sap-file-input" accept=".xlsx,.xls" style="display:none" onchange="sapSubirNuevoExcel(this)">
-                        </label>
+                    <!-- Los movimientos de MB51 ya no se suben a mano: extractor_mb51.py los
+                             deja en sap_movimientos y el worker rederiva esta tabla sola. Subir un
+                             Excel aqui seria peor que inutil: el siguiente refresco reconstruye la
+                             ventana desde SAP y borraria lo subido sin avisar. -->
+                        <div class="hdr-dd-item" id="sap-auto-info"
+                             style="cursor:default;color:var(--muted);font-size:12.5px;line-height:1.45;display:block">
+                            <strong style="color:var(--text);display:block;margin-bottom:2px">Datos de SAP: automaticos</strong>
+                            <span id="sap-auto-info-txt">Se actualizan solos desde MB51.</span>
+                        </div>
                         <div class="hdr-dd-sep"></div>
                     </div>
                     <button class="hdr-dd-item danger" onclick="doLogout()">
@@ -3078,7 +3082,17 @@ function _sapRowKey(r) {
     return (r.o||'') + '||' + (r.m||'') + '||' + (r.f||'') + '||' + String(r.i||0) + '||' + String(r.q||0);
 }
 
-const _COMB_D1_API_KEY = '7ZqqzEIfHRki9wAETFFgdK3R2UG8oYFJU6SRUOIA5S4';
+// Key de escritura de los dashboards (worker: secret WEB_API_KEY).
+//
+// Va incrustada en el HTML, que se publica en GitHub Pages: cualquiera puede leerla. Por eso
+// NO es la misma que usan el extractor y los scripts (DB_API_KEY). Esta solo abre las tablas
+// de la aplicación; sap_movimientos y /db/sap-movimientos/refrescar se validan aparte contra
+// DB_API_KEY y quedan fuera de su alcance.
+//
+// La anterior se rotó el 2026-12-11 y ya no sirve. Mientras esto siga vacío, lo que escribe
+// (estructura CeCo, reparto de centros de costo, tipo de equipo, Ha manuales) responde 401.
+// Pegar aquí el valor de WEB_API_KEY.
+const _COMB_D1_API_KEY = 'EwMoQzedelk-ZPdJ8wWhJZFYMjrUFDq9tws0FhPsVeY';
 
 // 201/261 = consumo (movimiento real). 202/262 = anulacion de un consumo previo.
 // Cruza cada anulacion con su consumo original por orden+material+almacen+cantidad
@@ -3116,54 +3130,11 @@ function _combNetear(rows) {
 // onlyKeys (opcional): solo se envian los consumos con esas claves (las filas nuevas del
 // Excel); las exclusiones (anulaciones y consumos anulados) se envian siempre.
 // onProgress(lote, totalLotes): para mostrar el avance.
-async function _combSyncD1(allRows, onlyKeys, onProgress) {
-    if (!allRows || !allRows.length) return;
-    var _net = _combNetear(allRows);
-
-    function toFila(r) {
-        return {
-            clave:            _sapRowKey(r),
-            centroCosto:      r.cc || null,
-            descripcion:      r.d  || null,
-            almacen:          r.a  || null,
-            fecha:            r.f  || null,
-            cantidad:         parseFloat(r.q) || null,
-            unidad:           r.u  || null,
-            importe:          parseFloat(r.i) || null,
-            documentoMaterial: r.dm || null,
-            claseMovimiento:  r.mv || null,
-            posicionDoc:      r.pd || null,
-            usuario:          r.nu || null,
-            textoCabecera:    r.tx || null,
-            ordenControl:     r.o  || null
-        };
-    }
-    var filas    = _net.netos.filter(function(r) { return !onlyKeys || onlyKeys.has(_sapRowKey(r)); }).map(toFila);
-    var eliminar = _net.excluidas.map(_sapRowKey);
-
-    var LOTE = 500;
-    var maxLen = Math.max(filas.length, eliminar.length);
-    var totalLotes = Math.max(1, Math.ceil(maxLen / LOTE));
-    for (var i = 0; i < maxLen; i += LOTE) {
-        if (onProgress) onProgress(i / LOTE + 1, totalLotes);
-        var body = {};
-        var loteF = filas.slice(i, i + LOTE);
-        var loteE = eliminar.slice(i, i + LOTE);
-        if (loteF.length) body.filas = loteF;
-        if (loteE.length) body.eliminar = loteE;
-        if (!loteF.length && !loteE.length) continue;
-        var resp = await fetch(_PROXY + '/db/consumo-combustible/sync', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-Api-Key': _COMB_D1_API_KEY },
-            body: JSON.stringify(body)
-        });
-        if (!resp.ok) {
-            var txt = await resp.text();
-            throw new Error('Error al guardar, HTTP ' + resp.status + ': ' + txt);
-        }
-    }
-    console.log('[D1] consumo_combustible sync: ' + filas.length + ' consumos puros, ' + eliminar.length + ' excluidos (anulados/anulaciones).');
-}
+// _sapSyncD1 / _combSyncD1 se eliminaron el 2026-12-11 junto con la subida del Excel.
+// Escribían filas a mano en la tabla que ahora rederiva el worker desde sap_movimientos;
+// dejarlas a la vista era invitar a que alguien las volviera a llamar y perdiera los datos
+// en el siguiente refresco. Las reglas de filtrado y de neteo que aplicaban viven ahora en
+// worker.js (refrescarConsumoInsumosDesdeSap / refrescarConsumoCombustibleDesdeSap).
 
 // Barra de avance de la subida del Excel (usa #sap-progress, arriba de los resultados)
 function _combUpProgress(msg) {
@@ -3174,82 +3145,18 @@ function _combUpProgress(msg) {
         '<span style="font-size:14.5px;font-weight:600;color:#1e3a8a">' + msg + '</span>' : '';
 }
 
+// La subida manual del Excel de MB51 se retiró el 2026-12-11. Los movimientos los trae
+// extractor_mb51.py a sap_movimientos, y el worker rederiva esta tabla desde ahí
+// (POST /db/sap-movimientos/refrescar). Volver a permitir la subida sería dañino: el
+// refresco borra y reconstruye la ventana desde SAP, así que lo subido a mano
+// desaparecería en la siguiente corrida sin que nadie se entere.
+// Queda el stub por si algún handler viejo sigue apuntando aquí.
 function sapSubirNuevoExcel(input) {
-    const file = input.files[0];
-    if (!file) return;
-    _hdrUserClose();
-    _combUpProgress('Leyendo ' + file.name + '…');
-    const reader = new FileReader();
-    reader.onerror = function() { _combUpProgress(''); input.value = ''; alert('No se pudo leer el archivo.'); };
-    reader.onload = function(e) {
-        input.value = '';   // permite volver a elegir el mismo archivo
-        try {
-            const buffer  = e.target.result;
-            const wb      = XLSX.read(new Uint8Array(buffer), { type: 'array', cellDates: true });
-            const rawRows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
-            if (!rawRows.length) { _combUpProgress(''); alert('El archivo esta vacio'); return; }
-            const keys    = _sapDetectRawKeys(rawRows);
-            const newRows = _sapNormalizeRows(rawRows, keys).filter(function(r) {
-                if (!_COMB_MATS[r.m]) return false;
-                if (r.mv && r.mv !== '201' && r.mv !== '202' && r.mv !== '261' && r.mv !== '262') return false;
-                return true;
-            });
-
-            if (!newRows.length) {
-                _combUpProgress('');
-                var _mats = {};
-                _sapNormalizeRows(rawRows, keys).slice(0, 2000).forEach(function(r) { if (r.m) _mats[r.m] = 1; });
-                alert('El archivo no contiene filas de combustible (materiales 12000030 a 12000034).\n\n' +
-                    'Columna de material detectada: "' + (keys.kMat || '—') + '"\n' +
-                    'Materiales encontrados: ' + (Object.keys(_mats).slice(0, 8).join(', ') || 'ninguno'));
-                return;
-            }
-
-            // Merge acumulativo: solo agregar filas que no existen ya
-            const existingKeys = new Set(_sapExcelRows.map(_sapRowKey));
-            const added = newRows.filter(function(r) { return !existingKeys.has(_sapRowKey(r)); });
-            console.log('[SAP] Diagnostico merge: rawRows=' + rawRows.length + ' newRows=' + newRows.length +
-                ' yaEnMemoria=' + _sapExcelRows.length + ' agregadas=' + added.length +
-                ' fechasNewRows(min/max)=' + newRows.reduce(function(mn,r){return !mn||r.f<mn?r.f:mn;},'') + '/' +
-                newRows.reduce(function(mx,r){return r.f>mx?r.f:mx;},'') +
-                ' clavesNewRows(muestra)=' + JSON.stringify(newRows.slice(0,3).map(_sapRowKey)));
-            _sapExcelRows = _sapExcelRows.concat(added);
-            _sapExcelRows.sort(function(a,b) { return (a.f||'').localeCompare(b.f||''); });
-
-            const ts = new Date().toLocaleString('es-EC', {day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
-            _sapExcelMeta = { filename: file.name, rows: _sapExcelRows.length, savedAt: ts, added: added.length };
-
-            // Guardar filas fusionadas en IndexedDB y KV
-            _sapIdbPut('rows', _sapExcelRows).catch(function(err) {
-                console.warn('SAP: no se pudo guardar filas en IndexedDB', err);
-            });
-            var _excelVer = Date.now();
-            _kvPush('excel', _sapExcelRows);
-            _kvPush('excel_v', _excelVer);
-            localStorage.setItem(SAP_KEY_EXCEL_TS, String(_excelVer));
-
-            sapSave(); sapPopulateYearMonth(); sapUpdateStatus(); updateSapResults();
-
-            if (!added.length) {
-                _combUpProgress('');
-                alert('El archivo no trae filas nuevas: sus ' + newRows.length + ' filas de combustible ya estaban cargadas.');
-                return;
-            }
-            var addedKeys = new Set(added.map(_sapRowKey));
-            _combUpProgress('Guardando ' + added.length + ' filas nuevas…');
-            _combSyncD1(_sapExcelRows, addedKeys, function(n, tot) {
-                _combUpProgress('Guardando ' + added.length + ' filas nuevas… (' + n + ' de ' + tot + ')');
-            }).then(function() {
-                _combUpProgress('');
-                alert('Listo: ' + added.length + ' filas nuevas guardadas.\nTotal acumulado: ' + _sapExcelRows.length + ' filas.');
-            }).catch(function(err) {
-                _combUpProgress('');
-                console.warn('D1 sync error:', err);
-                alert('Se agregaron ' + added.length + ' filas en pantalla, pero NO se pudieron guardar:\n' + err.message);
-            });
-        } catch(ex) { _combUpProgress(''); alert('Error leyendo el archivo: ' + ex.message); }
-    };
-    reader.readAsArrayBuffer(file);
+    if (input) input.value = '';
+    alert('Ya no hace falta subir el Excel.\n\n' +
+          'Los movimientos de MB51 entran solos desde SAP y estos datos se recalculan ' +
+          'a partir de ellos. Si falta información reciente, es que el extractor no ha ' +
+          'corrido todavía.');
 }
 
 function sapBorrarExcel() {
@@ -3665,7 +3572,7 @@ function sapLimpiarDatos() {
     [SAP_KEY_META, SAP_KEY_CYCLES, SAP_KEY_SUBS, SAP_KEY_POOLS].forEach(k => localStorage.removeItem(k));
     _sapIdbClear().catch(function() {});
     _sapExcelRows=[]; _sapExcelMeta=null; _sapCycles=[]; _sapSubsFetched=new Set();
-    document.getElementById('sap-file-input').value = '';
+    // (antes aqui se limpiaba el <input type=file> del Excel; ese control ya no existe)
     _sapRepoblateSubSelect(); sapPopulatePiscinaCiclo(); sapUpdateStatus();
     document.getElementById('sap-results').innerHTML = '<div class="empty-state"><div class="empty-icon">&#128279;</div><div>Datos borrados.</div></div>';
 }
@@ -3697,25 +3604,13 @@ function sapUpdateStatus() {
         : '';
     el.innerHTML = '<span style="margin-right:20px">' + exPart + '</span><span>' + cyPart + haPart + '</span>';
 
-    // Ajustar botón Excel: destacado si no hay Excel, discreto si ya hay uno guardado
-    const btn     = document.getElementById('sap-excel-btn');
-    const btnText = document.getElementById('sap-excel-btn-text');
-    if (!btn || !btnText) return;
-    if (_sapExcelMeta) {
-        btn.style.background  = '#f1f5f9';
-        btn.style.color       = 'var(--muted)';
-        btn.style.border      = '1px solid var(--border)';
-        btn.onmouseover = function() { this.style.background = '#e2e8f0'; };
-        btn.onmouseout  = function() { this.style.background = '#f1f5f9'; };
-        btnText.textContent = 'Actualizar Excel';
-    } else {
-        btn.style.background  = 'var(--primary)';
-        btn.style.color       = 'white';
-        btn.style.border      = 'none';
-        btn.onmouseover = function() { this.style.opacity = '.85'; };
-        btn.onmouseout  = function() { this.style.opacity = '1'; };
-        btnText.textContent = 'Subir Excel';
-    }
+    // Ya no hay botón de Excel que ajustar: la nota del menú dice hasta cuándo llegan
+    // los datos que el extractor dejó en D1.
+    const infoTxt = document.getElementById('sap-auto-info-txt');
+    if (!infoTxt) return;
+    infoTxt.textContent = (_sapExcelMeta && _sapExcelMeta.savedAt)
+        ? _sapExcelMeta.savedAt
+        : 'Se actualizan solos desde MB51.';
 }
 
 function sapGetActiveCycles() {
