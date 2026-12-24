@@ -37,6 +37,26 @@ HTML_FILE = _args[0] if len(_args) > 0 else 'dashboard-alimentacion/dashboard-al
 API_HOST  = 'https://gateway.naturisa.com.ec'
 WORKER_URL = 'https://naturisa-proxy.parragajonathan965.workers.dev'
 
+# Clave de lectura de sap_movimientos. Esa tabla esta protegida a proposito: las demas
+# tablas de aplicacion se leen sin clave, pero /db/sap-movimientos pide DB_API_KEY. Como
+# este repositorio se publica en GitHub Pages, la clave NO puede ir en el HTML; la pone
+# aqui el servidor local, leyendola del entorno o de un archivo junto al codigo.
+def _db_api_key():
+    k = os.environ.get('DB_API_KEY', '').strip()
+    if k:
+        return k
+    for ruta in (Path(__file__).parent / '.db_api_key',
+                 Path(__file__).parent.parent / '.db_api_key'):
+        try:
+            if ruta.is_file():
+                return ruta.read_text(encoding='utf-8').strip()
+        except OSError:
+            pass
+    return ''
+
+
+DB_API_KEY = _db_api_key()
+
 
 def proxy_request(method, url, body=None, auth=None, extra_headers=None):
     headers = {
@@ -81,7 +101,10 @@ class NaturisaHandler(http.server.BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
-        if self.path in ('/', '/index.html'):
+        # La ruta sin la parte de la consulta: sin esto, /?vista=piscinas no es '/'
+        # y la pagina se servia como un archivo que no existe, es decir 404.
+        ruta = self.path.split('?', 1)[0]
+        if ruta in ('/', '/index.html'):
             html_path = Path(HTML_FILE)
             if not html_path.exists():
                 self.send_error(404, f'No se encontró {HTML_FILE}')
@@ -97,8 +120,12 @@ class NaturisaHandler(http.server.BaseHTTPRequestHandler):
             # Proxy al Cloudflare Worker
             url = WORKER_URL + self.path
             auth = self.headers.get('Authorization')
+            # Si el navegador no manda clave y aqui hay una, se pone: es lo que deja leer
+            # sap_movimientos sin incrustar el secreto en el HTML publicado.
+            clave = self.headers.get('X-Api-Key') or DB_API_KEY
+            extra = {'X-Api-Key': clave} if clave else None
             try:
-                with proxy_request('GET', url, auth=auth) as resp:
+                with proxy_request('GET', url, auth=auth, extra_headers=extra) as resp:
                     data = resp.read()
                     self._send_json(resp.status, data)
             except urllib.error.HTTPError as e:
@@ -153,7 +180,7 @@ class NaturisaHandler(http.server.BaseHTTPRequestHandler):
         elif self.path.startswith('/db/') or self.path.startswith('/kv/'):
             # Proxy al Cloudflare Worker — pasar X-Api-Key si viene en el request
             url = WORKER_URL + self.path
-            api_key = self.headers.get('X-Api-Key')
+            api_key = self.headers.get('X-Api-Key') or DB_API_KEY
             extra = {'X-Api-Key': api_key} if api_key else None
         else:
             self.send_error(404, 'Not found')
@@ -179,7 +206,11 @@ if __name__ == '__main__':
         _html_resolved = (_root / HTML_FILE).resolve()
     HTML_FILE = str(_html_resolved)
     os.chdir(_root)
-    server = http.server.HTTPServer(('localhost', PORT), NaturisaHandler)
+    # Con un solo hilo, una conexion que el navegador abre por adelantado y no
+    # llega a usar deja el servidor esperando y todo lo demas se queda colgado.
+    class Servidor(http.server.ThreadingHTTPServer):
+        daemon_threads = True
+    server = Servidor(('localhost', PORT), NaturisaHandler)
 
     def open_browser():
         import time; time.sleep(0.8)

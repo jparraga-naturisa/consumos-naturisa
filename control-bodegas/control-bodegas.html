@@ -1,0 +1,1424 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="format-detection" content="telephone=no,date=no,address=no">
+<title>Naturisa - Control de Bodegas</title>
+<link rel="icon" href="CB.ico">
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+    --primary: #1a3a5c;
+    --primary-light: #2d6a9f;
+    --accent: #00b4d8;
+    --success: #10b981;
+    --warning: #f59e0b;
+    --danger: #ef4444;
+    --bg: #f5f5f7;
+    --card: #ffffff;
+    --text: #1d1d1f;
+    --muted: #6e6e73;
+    --border: #e5e5ea;
+    --shadow-sm: 0 1px 2px rgba(0,0,0,0.05);
+    --radius: 10px;
+    --radius-sm: 8px;
+}
+html { height: 100%; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+       background: var(--bg); color: var(--text); height: 100%; overflow: hidden; }
+
+/* ── Barra lateral, igual que los otros tableros ── */
+.sidebar { position: fixed; top: 0; left: 0; bottom: 0; width: 175px; background: var(--primary);
+           display: flex; flex-direction: column; z-index: 200; overflow: hidden; }
+.sb-logo { display: flex; align-items: center; gap: 9px; padding: 14px 16px 12px;
+           border-bottom: 1px solid rgba(255,255,255,0.1); min-height: 64px; }
+.ap-brand { display: flex; align-items: center; gap: 8px; color: #fff; font-weight: 700; font-size: 15px; }
+.sb-nav { flex: 1; padding: 10px 0; overflow-y: auto; }
+.sb-nav-item { display: flex; align-items: center; gap: 11px; width: 100%; padding: 10px 18px;
+               background: none; border: none; border-left: 3px solid transparent;
+               color: rgba(255,255,255,0.6); font-size: 14.5px; font-weight: 500; cursor: pointer;
+               text-align: left; transition: color .15s, background .15s; white-space: nowrap; }
+.sb-nav-item:hover { background: rgba(255,255,255,0.07); color: rgba(255,255,255,0.9); }
+.sb-nav-item.active { background: rgba(255,255,255,0.1); color: #fff;
+                      border-left-color: var(--accent); font-weight: 700; }
+.sb-nav-icon { width: 17px; height: 17px; flex-shrink: 0; }
+.sb-app-switcher { position: relative; padding: 10px 16px 14px; border-top: 1px solid rgba(255,255,255,0.1); }
+.sb-app-btn { background: none; border: none; color: rgba(255,255,255,0.75); font-size: 12.5px;
+              font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 5px;
+              padding: 0; white-space: nowrap; width: 100%; }
+.sb-app-btn:hover { color: #fff; }
+.sb-app-menu { display: none; position: absolute; bottom: calc(100% - 4px); left: 12px;
+               background: #1e2d45; border: 1px solid #2e4a6e; border-radius: 8px;
+               box-shadow: 0 8px 24px rgba(0,0,0,.4); min-width: 210px; z-index: 9999; overflow: hidden; }
+.sb-app-menu a { display: block; padding: 10px 16px; color: #e2e8f0; text-decoration: none; font-size: 14px; }
+.sb-app-menu a:hover { background: rgba(255,255,255,0.08); }
+.sb-app-menu a.active { background: #0f2744; font-weight: 700; }
+.sb-user { padding: 0 16px 14px; color: rgba(255,255,255,.55); font-size: 11.5px; }
+.sb-user b { color: #fff; display: block; font-size: 12.5px; font-weight: 600; }
+.sb-user button { margin-top: 6px; background: none; border: 1px solid rgba(255,255,255,.25);
+                  color: rgba(255,255,255,.8); border-radius: 6px; padding: 3px 9px;
+                  font-size: 11.5px; cursor: pointer; }
+
+/* ── Contenido ── */
+.content-wrap { position: fixed; left: 175px; top: 0; right: 0; bottom: 0;
+                display: flex; flex-direction: column; overflow: hidden; }
+.login-bar { background: #fffbeb; border-bottom: 1px solid #fde68a; padding: 7px 20px;
+             display: flex; align-items: center; gap: 8px; font-size: 14px; flex-wrap: wrap; flex-shrink: 0; }
+.login-bar input { padding: 5px 10px; border: 1px solid #d1d5db; border-radius: 6px;
+                   font-size: 14px; width: 160px; }
+.btn { padding: 5px 14px; border: none; border-radius: 6px; cursor: pointer;
+       font-size: 13.5px; font-weight: 600; }
+.btn-primary { background: var(--primary); color: #fff; }
+.btn-ghost { background: #fff; color: var(--text); border: 1px solid var(--border); }
+.btn:disabled { opacity: .55; cursor: progress; }
+
+.filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end;
+           padding: 11px 20px; background: var(--card); border-bottom: 1px solid var(--border); flex-shrink: 0; }
+.filters label { display: block; font-size: 11px; color: var(--muted); font-weight: 700;
+                 text-transform: uppercase; letter-spacing: .4px; margin-bottom: 3px; }
+.filters select, .filters input[type=date] { padding: 5px 9px; border: 1px solid var(--border);
+       border-radius: 6px; font-size: 13.5px; background: #fff; color: var(--text); font-family: inherit; }
+.filters .right { margin-left: auto; display: flex; align-items: center; gap: 10px;
+                  font-size: 12.5px; color: var(--muted); }
+
+.estado { padding: 8px 20px; font-size: 13px; background: #eff6ff; color: #1e40af;
+          border-bottom: 1px solid #bfdbfe; flex-shrink: 0; }
+.estado.malo { background: #fef2f2; color: #991b1b; border-bottom-color: #fecaca; }
+.estado[hidden] { display: none; }
+
+.screen { display: none; }
+.screen.active { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; }
+.scroll { flex: 1; overflow: auto; padding: 12px 20px 24px; }
+
+.nota-hora { background: #fffbeb; border: 1px solid #fde68a; border-left: 4px solid var(--warning);
+    color: #78350f; padding: 11px 16px; border-radius: 8px; margin-bottom: 14px; font-size: 13px;
+    line-height: 1.5; }
+tr.clic { cursor: pointer; }
+tr.clic:hover td { background: #eef6fb; }
+.marca.gris { background: #f1f5f9; color: var(--muted); }
+.alarma { background: #fef2f2; border: 1px solid #fecaca; border-left: 4px solid var(--danger);
+    color: #7f1d1d; padding: 12px 16px; border-radius: 8px; margin-bottom: 14px; font-size: 13px;
+    line-height: 1.5; }
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 10px; margin-bottom: 12px; }
+.kpi-card { background: #fff; border-radius: var(--radius); padding: 11px 13px;
+            box-shadow: var(--shadow-sm); border: 1px solid var(--border);
+            border-left: 3px solid transparent; }
+.kpi-card.blue { border-left-color: #3B82F6; }
+.kpi-card.green { border-left-color: var(--success); }
+.kpi-card.orange { border-left-color: var(--warning); }
+.kpi-card.red { border-left-color: var(--danger); }
+.kpi-label { font-size: 11px; color: var(--muted); font-weight: 700; text-transform: uppercase;
+             letter-spacing: .5px; margin-bottom: 5px; }
+.kpi-value { font-size: 21px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.kpi-value.mal { color: var(--danger); }
+.kpi-sub { font-size: 11.5px; color: var(--muted); margin-top: 4px; }
+
+.tabla-caja { background: #fff; border: 1px solid var(--border); border-radius: var(--radius);
+              overflow: hidden; box-shadow: var(--shadow-sm); }
+.tabla-caja + .tabla-caja { margin-top: 10px; }
+
+/* Las dos mitades de la pantalla por piscinas. Debajo del ancho de un portatil
+   se apilan: a 600px por mitad las cifras ya no caben sin partirse. */
+.mitades { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: start; }
+@media (max-width: 1280px) { .mitades { grid-template-columns: 1fr; } }
+.mitad { min-width: 0; }
+.titulo-mitad { margin: 0 0 5px; font-size: 11px; font-weight: 700; letter-spacing: .06em;
+    text-transform: uppercase; color: var(--text-2); display: flex; gap: 8px;
+    align-items: baseline; }
+.titulo-mitad span { font-weight: 500; letter-spacing: 0; text-transform: none;
+    font-size: 11px; color: var(--text-3); }
+/* El filtro de finca vive dentro de la tabla, no en la barra de arriba. */
+select.sel-mitad { font: inherit; font-size: 12px; font-weight: 700; letter-spacing: .04em;
+    text-transform: uppercase; color: var(--text-1); background: var(--surface);
+    border: 1px solid var(--border); border-radius: 6px; padding: 2px 22px 2px 7px;
+    max-width: 260px; cursor: pointer; appearance: none;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' fill='none' stroke='%236b7a8c' stroke-width='1.5'/></svg>");
+    background-repeat: no-repeat; background-position: right 7px center; background-size: 9px; }
+select.sel-mitad:hover { border-color: #9fb3c8; }
+select.sel-mitad:focus { outline: 2px solid #cfe0ef; outline-offset: 1px; }
+tr.sel td { background: #eef5fb; }
+tr.hijo td { background: #fcfdfe; font-size: 11.5px; }
+tr.hijo td:first-child { padding-left: 22px; color: var(--text-2); }
+tr.hijo:hover td { background: #eef5fb; }
+.flecha { display: inline-block; width: 11px; color: var(--text-3); }
+table { width: 100%; border-collapse: collapse; font-size: 12.5px; line-height: 1.3;
+        font-variant-numeric: tabular-nums; }
+th { background: #f8fafc; padding: 5px 8px; text-align: center; font-weight: 700; font-size: 10px;
+     text-transform: uppercase; letter-spacing: .3px; color: #334155;
+     border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 2; line-height: 1.2; }
+th.izq { text-align: left; }
+td { padding: 2px 8px; border-bottom: 1px solid #f4f4f6; white-space: nowrap; }
+tbody tr:hover td { background: #f8fbfd; }
+td.n { text-align: right; }
+td.n.mal { color: var(--danger); font-weight: 700; }
+td.cod { color: var(--muted); font-size: 11.5px; white-space: nowrap; }
+tr.cab td { background: #eef2f7; font-weight: 700; font-size: 12px; padding: 4px 8px;
+            border-bottom: 1px solid var(--border); }
+tr.cab .bod { color: var(--muted); font-weight: 500; margin-left: 8px; font-size: 11px; }
+tr.cab .err { color: var(--danger); font-weight: 600; margin-left: 10px; font-size: 11px; }
+tr.tot td { background: #f8fafc; font-weight: 700; border-bottom: 2px solid var(--border); }
+tfoot td { background: var(--primary); color: #fff; font-weight: 700; font-size: 12.5px;
+           padding: 5px 8px; position: sticky; bottom: 0; }
+tfoot td.mal { color: #ffb4b4; }
+tfoot td.pie { font-size: 11px; font-weight: 600; }
+td.vacio { text-align: center; color: var(--muted); padding: 16px; }
+th.flex, td.flex { width: 100%; }
+
+.marca { display: inline-block; font-size: 10px; font-weight: 700; padding: 0 6px;
+         border-radius: 999px; border: 1px solid; white-space: nowrap; line-height: 1.5; }
+.marca.ok { color: #166534; border-color: #bbf7d0; background: #f0fdf4; }
+.marca.falta { color: #991b1b; border-color: #fecaca; background: #fef2f2; }
+.marca.mapeo { color: #92400e; border-color: #fde68a; background: #fffbeb; }
+.marca.extra { color: #1e40af; border-color: #bfdbfe; background: #eff6ff; }
+
+
+.cargando { opacity: .45; transition: opacity .15s; }
+.vel { padding: 40px; text-align: center; color: var(--muted); font-size: 14px; }
+@media (max-width: 900px) {
+    .sidebar { width: 60px; } .content-wrap { left: 60px; }
+    .sb-nav-label, .ap-brand span, .sb-user, .sb-app-switcher { display: none; }
+}
+</style>
+</head>
+<body>
+
+<!-- ── Barra lateral ──────────────────────────────────────── -->
+<header class="sidebar">
+    <div class="sb-logo">
+        <div class="ap-brand">
+            <svg width="30" height="22" viewBox="0 0 40 28" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round"><path d="M3 9c6-6 13-6 19 0s13 6 15 2"/><path d="M3 19c6-6 13-6 19 0s13 6 15 2" opacity=".75"/></svg>
+            <span>Naturisa</span>
+        </div>
+    </div>
+
+    <nav class="sb-nav">
+        <button id="tab-bodegas" class="sb-nav-item active" onclick="setTab('bodegas')">
+            <svg class="sb-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+            <span class="sb-nav-label">Saldos bodega</span>
+        </button>
+        <button id="tab-piscinas" class="sb-nav-item" onclick="setTab('piscinas')">
+            <svg class="sb-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12h20"/><path d="M2 17c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2"/><path d="M2 7c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2"/></svg>
+            <span class="sb-nav-label">Por piscina</span>
+        </button>
+    </nav>
+
+    <div class="sb-user" id="sb-user" style="display:none">
+        <b id="sb-user-name"></b>
+        <span id="sb-user-sello"></span>
+        <br><button onclick="doLogout()">Cerrar sesión</button>
+    </div>
+
+    <div class="sb-app-switcher">
+        <button class="sb-app-btn" onclick="var m=this.parentElement.querySelector('.sb-app-menu');m.style.display=m.style.display==='block'?'none':'block'">
+            <span>Control de Bodegas</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+        <div class="sb-app-menu">
+            <a href="../consumos-insumos/consumos-insumos.html">Consumos Insumos</a>
+            <a href="../consumos-combustible/consumos-combustible.html">Consumos Combustible</a>
+            <a href="../control-bodegas/control-bodegas.html" class="active">Control de Bodegas</a>
+        </div>
+    </div>
+</header>
+
+<div class="content-wrap">
+
+<!-- Login -->
+<div class="login-bar" id="login-bar">
+    <span style="font-weight:600;color:var(--muted)">Iniciar sesión:</span>
+    <input type="text" id="inp-user" placeholder="Usuario" autocomplete="username">
+    <input type="password" id="inp-pass" placeholder="Contraseña" autocomplete="current-password"
+           onkeydown="if(event.key==='Enter') doLogin()">
+    <button class="btn btn-primary" id="btn-login" onclick="doLogin()">Ingresar</button>
+    <span id="login-status">⚠ Inicia sesión para cargar datos</span>
+</div>
+
+<div class="estado" id="estado" hidden></div>
+
+<!-- ── PANTALLA 1: saldos por bodega ──────────────────────── -->
+<div class="screen active" id="screen-bodegas">
+    <div class="filters">
+        <div><label for="f-finca">Finca</label>
+            <select id="f-finca"><option value="">Todas</option></select></div>
+        <div><label for="f-solo">Mostrar</label>
+            <select id="f-solo">
+                <option value="">Todas las bodegas</option>
+                <option value="dif">Solo las que no cuadran</option>
+            </select></div>
+        <div><label>&nbsp;</label>
+            <button class="btn btn-primary" id="btn-refrescar" onclick="cargar(true)">Actualizar</button></div>
+        <div><label>&nbsp;</label>
+            <button class="btn btn-ghost" onclick="exportar('bodegas')">Excel</button></div>
+        <div class="right"><span id="res-bodegas"></span></div>
+    </div>
+    <div class="scroll" id="scroll-bodegas">
+        <div class="vel">Inicia sesión para ver el control de bodegas.</div>
+    </div>
+</div>
+
+<!-- ── PANTALLA 2: consumo por piscina ────────────────────── -->
+<div class="screen" id="screen-piscinas">
+    <div class="filters">
+        <div><label for="p-desde">Desde</label>
+            <input type="date" id="p-desde"></div>
+        <div><label for="p-hasta">Hasta</label>
+            <input type="date" id="p-hasta"></div>
+        <div><label for="p-dia">Día</label>
+            <select id="p-dia"><option value="">Todo el rango</option></select></div>
+        <div><label for="p-estado">Mostrar</label>
+            <select id="p-estado">
+                <option value="">Todas las piscinas</option>
+                <option value="dif">Solo las que no cuadran</option>
+                <option value="sin_posteo">No cruza con SAP</option>
+                <option value="sin_orden">Sin orden de control</option>
+                <option value="cuadra">Sólo las que cuadran</option>
+            </select></div>
+        <div><label>&nbsp;</label>
+            <button class="btn btn-primary" onclick="cargarPiscinas(true)">Actualizar</button></div>
+        <div><label>&nbsp;</label>
+            <button class="btn btn-ghost" onclick="exportar('piscinas')">Excel</button></div>
+        <div class="right"><span id="res-piscinas"></span></div>
+    </div>
+    <div class="scroll" id="scroll-piscinas">
+        <div class="vel">Inicia sesión para ver el cruce por piscina.</div>
+    </div>
+</div>
+
+</div><!-- /content-wrap -->
+
+<script>
+"use strict";
+
+/* ══════════════════════════════════════════════════════════════════════════
+   Control de bodegas de produccion — Naturisa
+
+   Dos pantallas sobre los mismos datos:
+
+     1. Saldos por bodega   SAP - (MURO + TOLVA + VOLEO + CONSUMO del dia anterior)
+                            El consumo se suma solo hasta las 23:30: a esa hora se va a SAP.
+                            y, cuando no cuadra, DE QUE DIA viene.
+     2. Consumo por piscina lo que AP1 alimento contra lo que SAP descargo,
+                            atado por la orden de control.
+
+   Todo se pide desde el navegador, como en los otros tableros: AP1 por el
+   gateway y sap_movimientos por el worker. En local el proxy (comun/server.py)
+   pone la DB_API_KEY, que NO viaja en este archivo porque el repositorio se
+   publica.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+const _IS_LOCAL = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+const _PROXY    = _IS_LOCAL ? '' : 'https://naturisa-proxy.parragajonathan965.workers.dev';
+// El gateway solo se alcanza por el proxy local: desde GitHub Pages lo corta CORS.
+const _GW       = _IS_LOCAL ? '' : 'https://gateway.naturisa.com.ec';
+
+const AUTH_URL = _GW + '/bff/web/ap1/security/api/auth';
+const CODE_APP = '55ab9cb4-c887-4f42-98ec-b90470be6613';
+const API_BASE = _GW + '/bff/web/ap1/backoffice/api';
+const PORTAL   = _GW + '/bff/web/portal/backoffice/api';
+const FEEDING  = _GW + '/bff/mobile/feedcontrol/balanceado/api/report/feeding_general';
+const CONSUMOS = _GW + '/bff/mobile/feedcontrol/balanceado/api/report/consumptions';
+
+// Los nombres que DEVUELVE el reporte, no los que se le piden.
+const MURO = 'Saldo Muro', TOLVA = 'Saldo Tolva', VOLEO = 'Consumo Voleo';
+const TIPOS_NEGOCIO = ['WallBalance', 'HopperBalance', 'VoleoConsumption'];
+
+const TIPO_ITEM_BALANCEADO   = 1;    // itemTypeIds=1 en el portal: los 85 balanceados
+const TIPO_BODEGA_PRODUCCION = 10;   // hay otra bodega con el MISMO codigo y tipo 31
+                                     // que contesta stock 0 para todo, sin error
+
+// Fincas que no se muestran. Se ignoran si alguien las pide por nombre.
+const FINCAS_FUERA = { NF: 'Naturisa Biofina', NS: 'Naturisa Biosuper', NC: 'Coaque NC' };
+
+// Unica razon para mirar atras en SAP: saber hasta que dia tiene D1 bajados los
+// movimientos, que es el dia al que abre la pantalla de piscinas.
+const DIAS_SAP = 15;
+const CLASE_CONSUMO = '261', CLASE_ANULACION = '262';
+
+/* ── Utilidades ──────────────────────────────────────────────────────── */
+const miles = n => (n < 0 ? '-' : '') +
+    Math.abs(Math.round(n || 0)).toLocaleString('es-EC').replace(/,/g, '.');
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g,
+    c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// La fecha LOCAL, no la de UTC: toISOString() adelanta un dia a partir de las
+// 19:00 de Ecuador (UTC-5), y el tablero acababa pidiendo a AP1 el dia de manana.
+const iso = d => d.getFullYear() + '-' +
+    String(d.getMonth() + 1).padStart(2, '0') + '-' +
+    String(d.getDate()).padStart(2, '0');
+const ddmm = s => s.slice(8, 10) + '/' + s.slice(5, 7);
+const sumaDias = (s, n) => { const d = new Date(s + 'T12:00:00'); d.setDate(d.getDate() + n); return iso(d); };
+const MESES = ['ENE','FEB','MAR','ABR','MAY','JUN','JUL','AGO','SEP','OCT','NOV','DIC'];
+const fechaLarga = s => s.slice(8,10) + '-' + MESES[+s.slice(5,7) - 1] + '-' + s.slice(0,4);
+
+function aviso(txt, malo) {
+    const e = document.getElementById('estado');
+    e.hidden = !txt; e.textContent = txt || '';
+    e.classList.toggle('malo', !!malo);
+}
+
+/** Lanza `trabajos` con un tope de concurrencia. Sin tope, 27 fincas x varias
+ *  peticiones a la vez hacen que el gateway empiece a cortar conexiones. */
+async function enTandas(items, fn, tope = 6) {
+    const salida = new Array(items.length);
+    let i = 0;
+    async function obrero() {
+        while (i < items.length) {
+            const mio = i++;
+            salida[mio] = await fn(items[mio], mio);
+        }
+    }
+    await Promise.all(Array.from({ length: Math.min(tope, items.length) }, obrero));
+    return salida;
+}
+
+/* ── Sesion ──────────────────────────────────────────────────────────── */
+const getToken = () => localStorage.getItem('nat_token') || '';
+
+async function doLogin() {
+    const user = document.getElementById('inp-user').value.trim();
+    const pass = document.getElementById('inp-pass').value.trim();
+    if (!user || !pass) return alert('Ingresa usuario y contraseña');
+    const btn = document.getElementById('btn-login');
+    btn.textContent = 'Ingresando…'; btn.disabled = true;
+    try {
+        const r = await fetch(AUTH_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/plain, */*' },
+            body: JSON.stringify({ userName: user, password: pass,
+                                   codeApplication: CODE_APP, includeUserInfo: true })
+        });
+        const j = await r.json();
+        if (j.code === 200 && j.data && j.data.token) {
+            localStorage.setItem('nat_token', j.data.token);
+            const u = j.data.usuario;
+            localStorage.setItem('nat_name', u ? (u.firstNames + ' ' + u.lastNames).trim() : user);
+            document.getElementById('inp-pass').value = '';
+            pintarSesion(true);
+            cargar(true);
+        } else {
+            document.getElementById('login-status').textContent = '⚠ Usuario o contraseña incorrectos';
+        }
+    } catch (e) {
+        document.getElementById('login-status').textContent = '⚠ Error de conexión: ' + e.message;
+    } finally { btn.textContent = 'Ingresar'; btn.disabled = false; }
+}
+
+function doLogout() {
+    localStorage.removeItem('nat_token');
+    localStorage.removeItem('nat_name');
+    D = null; P = null;
+    pintarSesion(false);
+    document.getElementById('scroll-bodegas').innerHTML =
+        '<div class="vel">Sesión cerrada.</div>';
+    document.getElementById('scroll-piscinas').innerHTML =
+        '<div class="vel">Sesión cerrada.</div>';
+}
+
+function pintarSesion(dentro) {
+    document.getElementById('login-bar').style.display = dentro ? 'none' : 'flex';
+    document.getElementById('sb-user').style.display = dentro ? 'block' : 'none';
+    document.getElementById('sb-user-name').textContent = localStorage.getItem('nat_name') || '';
+}
+
+/* ── Clientes ────────────────────────────────────────────────────────── */
+class SesionCaducada extends Error {}
+
+// Codigos que valen la pena reintentar: el gateway corta cuando le llegan muchas
+// peticiones a la vez, y un corte de red suelto no es un dato que falte.
+const PASAJEROS = new Set([408, 425, 429, 500, 502, 503, 504]);
+
+async function api(url, params, opciones) {
+    const u = new URL(url, location.origin);
+    for (const [k, v] of (params || [])) u.searchParams.append(k, v);
+    let ultimo = null;
+    for (let intento = 0; intento < 4; intento++) {
+        if (intento) await new Promise(r => setTimeout(r, 500 * Math.pow(2, intento - 1)));
+        let r;
+        try {
+            r = await fetch(u, Object.assign({
+                headers: { Authorization: 'Bearer ' + getToken(), Accept: 'application/json' }
+            }, opciones || {}));
+        } catch (e) {            // la red se cayo a medio camino
+            ultimo = new Error(url.split('/').pop() + ': ' + e.message);
+            continue;
+        }
+        if (r.status === 401 || r.status === 403) throw new SesionCaducada('sesión caducada');
+        if (r.ok) return r.json();
+        ultimo = new Error(url.split('/').pop() + ' respondió ' + r.status);
+        if (!PASAJEROS.has(r.status)) throw ultimo;
+    }
+    throw ultimo;
+}
+
+/** El gateway envuelve en {data:{data:[...]}} unas veces y en {data:[...]} otras. */
+function lista(j) {
+    if (Array.isArray(j)) return j;
+    const d = j && j.data;
+    if (Array.isArray(d)) return d;
+    if (d && Array.isArray(d.data)) return d.data;
+    if (d && Array.isArray(d.items)) return d.items;
+    return [];
+}
+
+const apiPost = (url, cuerpo) => api(url, null, {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + getToken(), 'Content-Type': 'application/json' },
+    body: JSON.stringify(cuerpo)
+});
+
+/** Lee sap_movimientos del worker. En local la clave la pone comun/server.py. */
+async function d1Movimientos(almacen, clase, desde, hasta) {
+    const j = await api(_PROXY + '/db/sap-movimientos', [
+        ['desde', desde], ['hasta', hasta], ['almacen', almacen],
+        ['claseMovimiento', clase], ['limite', '20000']]);
+    return j.data || [];
+}
+
+/** El dia que de verdad se alimento. SAP contabiliza el dia D a las 23:40 del D+1,
+ *  asi que por fecha contable todo corre un dia. El texto manda. */
+const RX_FECHA = /(\d{2})\/(\d{2})\/(\d{4})/;
+function diaAlimentado(m) {
+    const x = RX_FECHA.exec(m.texto_cabecera || '');
+    return x ? x[3] + '-' + x[2] + '-' + x[1] : String(m.fecha || '').slice(0, 10);
+}
+</script>
+<script>
+"use strict";
+
+/* ══ Catalogos ════════════════════════════════════════════════════════ */
+let CAT = null;   // {fincas, bodegas, items, porItem, idsItem, materiales}
+
+async function catalogos() {
+    if (CAT) return CAT;
+    const [fin, bod, its] = await Promise.all([
+        api(API_BASE + '/subsidiaries', [['pageSize', '200']]).then(lista),
+        api(PORTAL + '/warehouse', [['PageSize', '1000']]).then(lista),
+        // itemTypeIds (en plural) SI filtra y deja 85 items en 0,1 MB. itemTypeId en
+        // singular NO filtra: devuelve los primeros 5.000 del catalogo, 3,5 MB, sin
+        // error ninguno. Es facil no darse cuenta.
+        api(PORTAL + '/item', [['companyId', '1'],
+                               ['itemTypeIds', String(TIPO_ITEM_BALANCEADO)],
+                               ['PageSize', '5000']]).then(lista),
+    ]);
+    const items = its.filter(i => i.itemTypeId === TIPO_ITEM_BALANCEADO).map(i => ({
+        idItem: i.idItem, codeSap: String(i.codeSap || '').trim(),
+        name: i.name || '', um: i.baseUnitMsrAb || 'Kg'
+    }));
+    const porItem = {}, matDeItem = {}, nombreMat = {};
+    for (const i of items) {
+        porItem[i.idItem] = i;
+        matDeItem[i.idItem] = i.codeSap;
+        if (i.codeSap && !nombreMat[i.codeSap]) nombreMat[i.codeSap] = i.name;
+    }
+    CAT = {
+        fincas: fin, bodegas: bod, items, porItem, matDeItem, nombreMat,
+        idsItem: items.map(i => i.idItem),
+        materiales: new Set(items.map(i => i.codeSap).filter(Boolean)),
+    };
+    return CAT;
+}
+
+/** La bodega de produccion de una finca: codigo XX09 y tipo 10.
+ *  Hay codigos repetidos: A109 es a la vez "AL1 Produccion" (tipo 10) y
+ *  "BM Acualit 1" (tipo 31). La segunda devuelve stock 0 para TODO, sin error,
+ *  asi que coger la equivocada deja el reporte entero en cero. */
+function bodegaDe(bods, cod) {
+    const code = (cod || '').trim().toUpperCase() + '09';
+    const iguales = bods.filter(b => String(b.code || '').toUpperCase() === code);
+    if (!iguales.length) return null;
+    return iguales.find(b => b.warehouseTypeId === TIPO_BODEGA_PRODUCCION) || iguales[0];
+}
+
+function fincasDestino(cat, soloCodigo) {
+    const out = [];
+    for (const s of cat.fincas) {
+        const cod = String(s.codeSubsidiary || '').trim().toUpperCase();
+        if (!cod || String(s.type || '').toUpperCase() !== 'FINCA') continue;
+        if (soloCodigo && cod !== soloCodigo) continue;
+        if (!soloCodigo && FINCAS_FUERA[cod]) continue;
+        const bod = bodegaDe(cat.bodegas, cod);
+        if (!bod) continue;
+        out.push({ cod, nombre: s.name || cod, id: s.idSubsidiary, bodega: bod,
+                   almacen: String(bod.code || '').toUpperCase() });
+    }
+    out.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+    return out;
+}
+
+/* ══ Pantalla 1: saldos por bodega ════════════════════════════════════ */
+let D = null;   // {fecha, ayer, desde, ultimaSap, grupos, generado}
+
+async function recolectar() {
+    const cat = await catalogos();
+    const ahora = new Date();
+    const hoy = iso(ahora);
+    const ayer = sumaDias(hoy, -1);
+    const desde = sumaDias(ayer, -(DIAS_SAP - 1));
+    // El consumo que se muestra es SIEMPRE el del dia anterior. Ahora bien, a las 23:30
+    // ese consumo se va a SAP: hasta esa hora el saldo de SAP todavia lo carga y hay que
+    // sumarlo para cuadrar; pasada esa hora SAP ya lo descargo y sumarlo lo contaria dos
+    // veces. La columna se sigue viendo; lo que cambia es si entra o no en la resta.
+    const pendiente = ayer;
+    const yaEnSap = ahora.getHours() === 23 && ahora.getMinutes() >= 30;
+    const destino = fincasDestino(cat);
+
+    // AP1: el reporte del dia y el consumo dia a dia de la ventana. El consumo se pide
+    // ACOTADO a los 85 materiales; sin acotar AP1 suma todo lo alimentado y SAP solo el
+    // balanceado, y la resta inventa faltantes que no existen.
+    const porFinca = await enTandas(destino, async f => {
+        const sp = [['subsidiaryIds', String(f.id)]];
+        for (const b of TIPOS_NEGOCIO) sp.push(['businessTypes', b]);
+        sp.push(['initDate', hoy], ['endDate', hoy], ['timeGranularity', 'day'],
+                ['valueOptions', 'kg'], ['groupBy', 'product'], ['PageSize', '500']);
+        try {
+            const [rep, rango, stk, sap261, sap262] = await Promise.all([
+                api(FEEDING, sp).then(lista),
+                api(FEEDING, [['subsidiaryIds', String(f.id)], ['businessTypes', 'Consumption'],
+                              ['initDate', pendiente], ['endDate', pendiente],
+                              ['timeGranularity', 'day'], ['valueOptions', 'kg'],
+                              ['groupBy', 'product'], ['PageSize', '5000']]).then(lista),
+                apiPost(PORTAL + '/item/stock', cat.idsItem.map(i => ({
+                    itemId: i, warehouseId: f.bodega.idWarehouse, warehouseCode: f.bodega.code }))),
+                d1Movimientos(f.almacen, CLASE_CONSUMO, sumaDias(desde, -2), sumaDias(ayer, 3)),
+                d1Movimientos(f.almacen, CLASE_ANULACION, sumaDias(desde, -2), sumaDias(ayer, 3)),
+            ]);
+            return { f, rep, rango, stk, movs: sap261.concat(sap262), err: null };
+        } catch (e) {
+            if (e instanceof SesionCaducada) throw e;
+            return { f, rep: [], rango: [], stk: {}, movs: [], err: e.message };
+        }
+    });
+
+    // Hasta que dia tiene D1 bajados los movimientos de SAP
+    let ultimaSap = '';
+    for (const x of porFinca)
+        for (const m of x.movs) {
+            const clase = String(m.clase_movimiento || '').trim();
+            if (clase !== CLASE_CONSUMO && clase !== CLASE_ANULACION) continue;
+            if (!CAT.materiales.has(String(m.material || '').trim())) continue;
+            const dia = diaAlimentado(m);
+            if (dia > ultimaSap) ultimaSap = dia;
+        }
+
+    const grupos = [];
+    for (const x of porFinca) {
+        // reporte del dia: muro, tolva, voleo por idItem
+        const celda = {};
+        for (const r of x.rep) {
+            const k = r.groupKey; if (k == null) continue;
+            const c = celda[k] || (celda[k] = { [MURO]: 0, [TOLVA]: 0, [VOLEO]: 0, nombre: r.groupValue || '' });
+            if (r.businessType in c) c[r.businessType] += +r.kilograms || 0;
+        }
+        // consumo del dia que se muestra, por idItem
+        const consumoAyer = {};
+        for (const r of x.rango) {
+            const dia = String(r.periodStart || '').slice(0, 10);
+            if (dia !== pendiente || !(r.groupKey in CAT.porItem)) continue;
+            consumoAyer[r.groupKey] = (consumoAyer[r.groupKey] || 0) + (+r.kilograms || 0);
+        }
+
+        const stock = {};
+        for (const z of (x.stk.data || [])) stock[z.itemId] = (stock[z.itemId] || 0) + (+z.quantity || 0);
+
+        const filas = [];
+        const vistos = new Set([...Object.keys(celda), ...Object.keys(consumoAyer),
+                                ...Object.keys(stock).filter(k => stock[k])].map(Number));
+        for (const iid of vistos) {
+            const cat_ = CAT.porItem[iid] || {};
+            const c = celda[iid] || {};
+            const sap = Math.round((stock[iid] || 0) * 100) / 100;
+            const muro = Math.round((c[MURO] || 0) * 100) / 100;
+            const tolva = Math.round((c[TOLVA] || 0) * 100) / 100;
+            const voleo = Math.round((c[VOLEO] || 0) * 100) / 100;
+            const consumo = Math.round((consumoAyer[iid] || 0) * 100) / 100;
+            if (!(sap || muro || tolva || voleo || consumo)) continue;
+            filas.push({
+                codigo: cat_.codeSap || '', producto: cat_.name || c.nombre || ('(' + iid + ')'),
+                sap, muro, tolva, voleo, consumo,
+                diferencia: Math.round(
+                    (sap - (muro + tolva + voleo + (yaEnSap ? 0 : consumo))) * 100) / 100,
+            });
+        }
+        filas.sort((a, b) => (a.codigo || 'zzz').localeCompare(b.codigo || 'zzz'));
+
+        const tot = {};
+        for (const k of ['sap', 'muro', 'tolva', 'voleo', 'consumo', 'diferencia'])
+            tot[k] = Math.round(filas.reduce((s, f) => s + f[k], 0) * 100) / 100;
+
+        grupos.push({ cod: x.f.cod, nombre: x.f.nombre, bodega: x.f.almacen,
+                      err: x.err, filas, totales: tot });
+    }
+
+    return { fecha: hoy, ayer, pendiente, yaEnSap, desde, ultimaSap, grupos,
+             generado: new Date().toLocaleString('es-EC', { hour12: false }) };
+}
+</script>
+<script>
+"use strict";
+
+/* ══ Pantalla 2: consumo por piscina ══════════════════════════════════
+   El puente entre los dos sistemas es la ORDEN DE CONTROL:
+
+       AP1 consumptions  ->  cycleCode             "RN-0011-0049"
+       AP1 cycles        ->  controlOrderDocument  "200000000859"
+       SAP sap_movimientos -> orden                "200000000859"
+
+   Dos caminos que parecen servir y no sirven:
+     * El campo `order` del reporte de consumos vale 454 para la piscina "A1-0454":
+       es el numero de piscina, no la orden.
+     * El catalogo control_order de Data Maestra va por detras: el 22/12/2026 le
+       faltaba la orden del ciclo RN-0011-0049, que AP1 ya ensenaba y que SAP usaba
+       desde el 19. Con el salian 149 filas "sin orden" que si la tenian.
+   ════════════════════════════════════════════════════════════════════ */
+const ETIQUETAS = {
+    cuadra:     ['ok',    'Cuadra'],
+    sin_posteo: ['falta', 'No cruza con SAP'],
+    sin_orden:  ['mapeo', 'Sin orden de control'],
+    solo_sap:   ['extra', 'Solo en SAP'],
+};
+const RX_CICLO = /^([A-Z0-9]{2})-([A-Z0-9]{3,4})-(\d{4})$/;
+
+let P = null;   // {dia, ultimaSap, filas, resumen, generado}
+let G = null;   // {desde, hasta, dias, generado}  el cuadre global de todas las fincas
+let fincaElegida = '';   // el codigo de la finca de la mitad izquierda, '' = ninguna
+let rangoElegido = false;   // true en cuanto el usuario toca las fechas
+
+/** Orden de control de cada ciclo. Se parte de los ciclos en PRODUCCION (1.046
+ *  filas, 3,9 MB) en vez de los 45.179 que hay en total (190 MB), y los que
+ *  falten se piden uno a uno por cycleCode, que SI filtra. */
+async function ordenesDeCiclo(destino, hacenFalta) {
+    const porCiclo = {}, porOrden = {};
+    const mete = c => {
+        const cc = String(c.cycleCode || '').trim();
+        const o  = String(c.controlOrderDocument || '').trim();
+        if (!cc || !o) return;
+        porCiclo[cc] = o;
+        const m = RX_CICLO.exec(cc);
+        porOrden[o] = { ciclo: cc, finca: m ? m[1] : cc.split('-')[0],
+                        piscina: m ? m[1] + '-' + m[2] : cc, numeroCiclo: m ? m[3] : '' };
+    };
+    const tandas = await enTandas(destino, f =>
+        api(API_BASE + '/cycles', [['subsidiaryIds', String(f.id)],
+                                   ['status', 'PRODUCCION'], ['PageSize', '3000']])
+            .then(lista).catch(() => []));
+    for (const t of tandas) t.forEach(mete);
+
+    const faltan = [...hacenFalta].filter(c => c && !porCiclo[c]);
+    if (faltan.length) {
+        const sp = [['PageSize', '2000']];
+        for (const c of faltan.slice(0, 400)) sp.push(['cycleCodes', c]);
+        try { lista(await api(API_BASE + '/cycles', sp)).forEach(mete); } catch (e) { /* se vera abajo */ }
+    }
+    return { porCiclo, porOrden };
+}
+
+async function recolectarPiscinas(desde, hasta, cod) {
+    const cat = await catalogos();
+    // Una finca por consulta: pedir las 27 a la vez por todo un mes es muchisimo
+    // trafico y casi nunca se mira mas de una.
+    const destino = fincasDestino(cat, cod);
+    const fincaDe = {}; for (const f of destino) fincaDe[f.cod] = f;
+
+    // AP1: lo alimentado en todo el rango. Una sola peticion por finca: el reporte
+    // acepta initDate/endDate y trae `assignedDate` en cada fila, que es el dia.
+    // Una finca que falle se apunta: en cero pareceria que SAP no descargo nada suyo.
+    const fallaron = [];
+    const crudas = (await enTandas(destino, f =>
+        api(CONSUMOS, [['subsidiaryIds', String(f.id)], ['initDate', desde],
+                       ['endDate', hasta], ['PageSize', '20000']]).then(lista)
+            .catch(e => { fallaron.push(f.nombre + ' (AP1)'); return []; })
+    )).flat();
+
+    const ap1Kg = {}, ficha = {};
+    for (const r of crudas) {
+        const mat = cat.matDeItem[r.productId];
+        const dia = String(r.assignedDate || '').slice(0, 10);
+        if (!mat || dia < desde || dia > hasta) continue;
+        const k = dia + '|' + String(r.cycleCode || '').trim() + '|' + mat;
+        ap1Kg[k] = (ap1Kg[k] || 0) + (+r.kilograms || 0);
+        if (!ficha[k]) ficha[k] = r;
+    }
+
+    const { porCiclo, porOrden } = await ordenesDeCiclo(
+        destino, new Set(Object.keys(ap1Kg).map(k => k.split('|')[1])));
+
+    // SAP: lo descargado en el rango, atado por la orden
+    const movs = (await enTandas(destino, async f => {
+        const [a, b] = await Promise.all([
+            d1Movimientos(f.almacen, CLASE_CONSUMO, sumaDias(desde, -3), sumaDias(hasta, 4)),
+            d1Movimientos(f.almacen, CLASE_ANULACION, sumaDias(desde, -3), sumaDias(hasta, 4)),
+        ]).catch(e => { fallaron.push(f.nombre + ' (SAP)'); return [[], []]; });
+        return a.concat(b);
+    })).flat();
+
+    const sapKg = {}, sapDocs = {}, huerfanas = {}; let ultimaSap = '', ultimoRegistro = '';
+    for (const m of movs) {
+        const clase = String(m.clase_movimiento || '').trim();
+        if (clase !== CLASE_CONSUMO && clase !== CLASE_ANULACION) continue;
+        const mat = String(m.material || '').trim();
+        if (!cat.materiales.has(mat)) continue;
+        const d = diaAlimentado(m);
+        if (d > ultimaSap) ultimaSap = d;
+        const reg = String(m.fecha_registro || '').slice(0, 10);
+        if (reg > ultimoRegistro) ultimoRegistro = reg;
+        if (d < desde || d > hasta) continue;
+        const kg = Math.abs(+m.cantidad || 0) * (clase === CLASE_ANULACION ? -1 : 1);
+        const o = porOrden[String(m.orden || '').trim()];
+        if (!o) {
+            const k = (m.almacen || '') + '|' + (m.orden || '');
+            huerfanas[k] = (huerfanas[k] || 0) + kg;
+            continue;
+        }
+        const kk = d + '|' + o.ciclo + '|' + mat;
+        sapKg[kk] = (sapKg[kk] || 0) + kg;
+        (sapDocs[kk] || (sapDocs[kk] = [])).push({
+            doc: String(m.documento_material || '').trim(),
+            pos: String(m.posicion || '').trim(),
+            clase: clase,
+        });
+    }
+
+    const filas = [];
+    for (const k of new Set([...Object.keys(ap1Kg), ...Object.keys(sapKg)])) {
+        const corte = k.indexOf('|'), corte2 = k.lastIndexOf('|');
+        const dia = k.slice(0, corte), ciclo = k.slice(corte + 1, corte2), mat = k.slice(corte2 + 1);
+        const cod = (ciclo.split('-')[0] || '').toUpperCase();
+        if (!fincaDe[cod]) continue;
+        const a = Math.round((ap1Kg[k] || 0) * 100) / 100;
+        const b = Math.round((sapKg[k] || 0) * 100) / 100;
+        const orden = porCiclo[ciclo] || '';
+        const r = ficha[k] || {};
+        const partes = ciclo.split('-');
+        let estado;
+        if (a === 0 && b !== 0) estado = 'solo_sap';
+        else if (Math.abs(b - a) < 1) estado = 'cuadra';
+        else if (!orden) estado = 'sin_orden';
+        else estado = 'sin_posteo';
+        filas.push({
+            dia, finca: cod, fincaNombre: fincaDe[cod].nombre,
+            piscina: r.poolCode || (partes.length > 1 ? partes[0] + '-' + partes[1] : ciclo),
+            ciclo, numeroCiclo: partes[2] || '', orden, material: mat,
+            producto: (r.productName || cat.nombreMat[mat] || '').trim(),
+            ap1: a, sap: b, diferencia: Math.round((b - a) * 100) / 100, estado,
+            docs: (sapDocs[k] || []).sort((u, v) => u.doc.localeCompare(v.doc)),
+        });
+    }
+    filas.sort((x, y) => y.dia.localeCompare(x.dia) || x.diferencia - y.diferencia ||
+                         x.finca.localeCompare(y.finca) || x.piscina.localeCompare(y.piscina));
+
+    // El mes dia a dia: es la vista que se mira primero
+    const porDia = {};
+    for (const f of filas) {
+        const d = porDia[f.dia] || (porDia[f.dia] = { dia: f.dia, ap1: 0, sap: 0, filas: 0,
+                                                      malas: 0, piscinas: new Set() });
+        d.ap1 += f.ap1; d.sap += f.sap; d.filas++;
+        d.piscinas.add(f.finca + '/' + f.piscina);
+        if (f.estado !== 'cuadra') d.malas++;
+    }
+    const dias = Object.values(porDia).map(d => ({
+        dia: d.dia, ap1: Math.round(d.ap1 * 100) / 100, sap: Math.round(d.sap * 100) / 100,
+        diferencia: Math.round((d.sap - d.ap1) * 100) / 100,
+        filas: d.filas, malas: d.malas, piscinas: d.piscinas.size,
+        sinBajar: !!ultimaSap && d.dia > ultimaSap,
+    })).sort((a, b) => b.dia.localeCompare(a.dia));
+
+    const estados = {};
+    for (const f of filas) {
+        const e = estados[f.estado] || (estados[f.estado] = { filas: 0, kg: 0 });
+        e.filas++; e.kg += f.diferencia;
+    }
+    const hu = Object.entries(huerfanas).map(([k, v]) =>
+        ({ almacen: k.split('|')[0], orden: k.split('|')[1], kg: v }))
+        .sort((a, b) => Math.abs(b.kg) - Math.abs(a.kg));
+
+    return {
+        desde, hasta, finca: cod, ultimaSap, ultimoRegistro, filas, dias,
+        resumen: {
+            estados, piscinas: new Set(filas.map(f => f.finca + '/' + f.piscina)).size,
+            totalAp1: filas.reduce((s, f) => s + f.ap1, 0),
+            totalSap: filas.reduce((s, f) => s + f.sap, 0),
+            totalDif: filas.reduce((s, f) => s + f.diferencia, 0),
+            huerfanas: hu.slice(0, 40), huerfanasN: hu.length,
+            huerfanasKg: hu.reduce((s, h) => s + h.kg, 0),
+            alcanza: !!ultimaSap && ultimaSap >= hasta,
+            fallaron: [...new Set(fallaron)],
+        },
+        generado: new Date().toLocaleString('es-EC', { hour12: false }),
+    };
+}
+
+/** El cuadre de TODAS las fincas, dia a dia.
+ *
+ *  Es a proposito mucho mas barato que el cruce por piscina: ata por bodega y dia,
+ *  sin pasar por el ciclo ni la orden de control, asi que no necesita el catalogo
+ *  de ciclos (45.000 registros). AP1 entero cabe en una sola peticion porque el
+ *  reporte acepta varias fincas a la vez; de SAP se pide una bodega por consulta,
+ *  que es poca cosa comparado con traerse todos los almacenes de la empresa.
+ */
+async function recolectarGlobal(desde, hasta) {
+    const cat = await catalogos();
+    const destino = fincasDestino(cat, '');
+    const fallaron = [];
+
+    // AP1: todas las fincas de una vez. Si la respuesta llegara justo al tope de
+    // pagina estaria recortada sin avisar, asi que se pide por tandas de fincas.
+    const grupos = [];
+    for (let i = 0; i < destino.length; i += 9) grupos.push(destino.slice(i, i + 9));
+    const crudas = (await enTandas(grupos, g =>
+        api(CONSUMOS, g.map(f => ['subsidiaryIds', String(f.id)]).concat(
+            [['initDate', desde], ['endDate', hasta], ['PageSize', '20000']])).then(lista)
+            .catch(e => { for (const f of g) fallaron.push(f.nombre + ' (AP1)'); return []; }),
+        3)).flat();
+
+    const ap1Kg = {};
+    for (const r of crudas) {
+        if (!cat.matDeItem[r.productId]) continue;
+        const dia = String(r.assignedDate || '').slice(0, 10);
+        if (dia < desde || dia > hasta) continue;
+        const cod = String(r.codeSubsidiary || '').trim().toUpperCase();
+        ap1Kg[cod + '|' + dia] = (ap1Kg[cod + '|' + dia] || 0) + (+r.kilograms || 0);
+    }
+
+    // SAP: una bodega por consulta. El consumo y su anulacion, que resta.
+    const sapKg = {}; let ultimaSap = '', ultimoRegistro = '';
+    await enTandas(destino, async f => {
+        const [a, b] = await Promise.all([
+            d1Movimientos(f.almacen, CLASE_CONSUMO, sumaDias(desde, -3), sumaDias(hasta, 4)),
+            d1Movimientos(f.almacen, CLASE_ANULACION, sumaDias(desde, -3), sumaDias(hasta, 4)),
+        ]).catch(e => { fallaron.push(f.nombre + ' (SAP)'); return [[], []]; });
+        for (const m of a.concat(b)) {
+            const clase = String(m.clase_movimiento || '').trim();
+            if (clase !== CLASE_CONSUMO && clase !== CLASE_ANULACION) continue;
+            if (!cat.materiales.has(String(m.material || '').trim())) continue;
+            const d = diaAlimentado(m);
+            if (d > ultimaSap) ultimaSap = d;
+            const reg = String(m.fecha_registro || '').slice(0, 10);
+            if (reg > ultimoRegistro) ultimoRegistro = reg;
+            if (d < desde || d > hasta) continue;
+            const kg = Math.abs(+m.cantidad || 0) * (clase === CLASE_ANULACION ? -1 : 1);
+            sapKg[f.cod + '|' + d] = (sapKg[f.cod + '|' + d] || 0) + kg;
+        }
+    });
+
+    // Un renglon por dia, con el desglose de las fincas que no cuadran ese dia.
+    const nombreDe = {}; for (const f of destino) nombreDe[f.cod] = f.nombre;
+    const porDia = {};
+    for (const k of new Set([...Object.keys(ap1Kg), ...Object.keys(sapKg)])) {
+        const corte = k.indexOf('|');
+        const cod = k.slice(0, corte), dia = k.slice(corte + 1);
+        if (!nombreDe[cod]) continue;
+        const a = ap1Kg[k] || 0, b = sapKg[k] || 0;
+        const d = porDia[dia] || (porDia[dia] = { dia, ap1: 0, sap: 0, fincas: 0, malas: [] });
+        d.ap1 += a; d.sap += b; d.fincas++;
+        if (Math.abs(b - a) >= 1)
+            d.malas.push({ cod, nombre: nombreDe[cod], ap1: Math.round(a * 100) / 100,
+                           sap: Math.round(b * 100) / 100,
+                           diferencia: Math.round((b - a) * 100) / 100 });
+    }
+    const dias = Object.values(porDia).map(d => ({
+        dia: d.dia, ap1: Math.round(d.ap1 * 100) / 100, sap: Math.round(d.sap * 100) / 100,
+        diferencia: Math.round((d.sap - d.ap1) * 100) / 100,
+        fincas: d.fincas, malas: d.malas.sort((x, y) => x.diferencia - y.diferencia),
+        sinBajar: !!ultimaSap && d.dia > ultimaSap,
+    })).sort((a, b) => b.dia.localeCompare(a.dia));
+
+    return { desde, hasta, dias, ultimaSap, ultimoRegistro,
+             fincas: destino.length, fallaron: [...new Set(fallaron)],
+             lista: destino.map(f => [f.cod, f.nombre]),
+             generado: new Date().toLocaleString('es-EC', { hour12: false }) };
+}
+</script>
+<script>
+"use strict";
+
+/* ══ Pintado: saldos por bodega ═══════════════════════════════════════ */
+function pintarBodegas() {
+    const caja = document.getElementById('scroll-bodegas');
+    if (!D) return;
+    const finca = document.getElementById('f-finca').value;
+    const solo  = document.getElementById('f-solo').value;
+    const dm = ddmm(D.pendiente);
+
+    const vistos = D.grupos.filter(g =>
+        (!finca || g.cod === finca) && (solo !== 'dif' || Math.abs(g.totales.diferencia) >= 1));
+
+    const tg = { sap: 0, muro: 0, tolva: 0, voleo: 0, consumo: 0, diferencia: 0 };
+    for (const g of vistos) for (const k in tg) tg[k] += g.totales[k];
+    // Una finca que no cargo sale en cero, y en cero su diferencia es todo su saldo:
+    // el total pareceria normal y seria falso. Hay que decirlo arriba, no solo al lado.
+    const fallaron = vistos.filter(g => g.err);
+
+    const num = (v, mal) => '<td class="n' + (mal && Math.abs(v) >= 1 ? ' mal' : '') + '">' + miles(v) + '</td>';
+    const cuerpo = vistos.map(g => {
+        const t = g.totales;
+        const filas = g.filas.length ? g.filas.map(f =>
+            '<tr><td class="cod">' + esc(f.codigo) + '</td><td class="flex">' + esc(f.producto) + '</td>' +
+            num(f.sap) + num(f.muro) + num(f.tolva) + num(f.voleo) + num(f.consumo) +
+            num(f.diferencia, true) + '</tr>').join('')
+            : '<tr><td colspan="8" class="vacio">Sin saldos ni movimientos.</td></tr>';
+        return '<tbody>' +
+            '<tr class="cab"><td colspan="8">' + esc(g.nombre) +
+                '<span class="bod">' + esc(g.bodega) + '</span>' +
+                (g.err ? '<span class="err">sin datos: ' + esc(g.err) + '</span>' : '') + '</td></tr>' +
+            filas +
+            '<tr class="tot"><td colspan="2">TOTALES:</td>' +
+                num(t.sap) + num(t.muro) + num(t.tolva) + num(t.voleo) + num(t.consumo) +
+                num(t.diferencia, true) + '</tr>' +
+            '</tbody>';
+    }).join('');
+
+    caja.innerHTML =
+        (D.yaEnSap ?
+          '<div class="nota-hora">Pasadas las <b>23:30</b> el consumo del ' + fechaLarga(D.ayer) +
+          ' ya se fue a SAP, así que su saldo lo tiene descontado y <b>no entra en la resta</b>. ' +
+          'La columna se sigue mostrando, pero la diferencia es ahora ' +
+          '<b>SAP − (MURO + TOLVA + VOLEO)</b>.</div>' : '') +
+        (fallaron.length ?
+          '<div class="alarma"><b>' + fallaron.length + ' bodega(s) no cargaron: ' +
+          esc(fallaron.slice(0, 4).map(g => g.nombre).join(', ')) +
+          (fallaron.length > 4 ? ' y ' + (fallaron.length - 4) + ' más' : '') + '.</b> ' +
+          'Salen en cero, así que <b>el total y su diferencia no son fiables</b>. ' +
+          'Vuelve a pulsar Actualizar antes de reclamar nada.</div>' : '') +
+        '<div class="tabla-caja"><table id="tbl-bodegas">' +
+        '<thead><tr><th colspan="2" class="izq">PRODUCTO</th><th>SAP</th><th>MURO</th>' +
+        '<th>TOLVA</th><th>VOLEO</th><th>CONSUMO AP1<br>' + dm + '</th><th>DIFERENCIA</th>' +
+        '</tr></thead>' +
+        cuerpo +
+        '<tfoot><tr><td colspan="2">TOTAL GENERAL (' + vistos.length + ')</td>' +
+        '<td class="n">' + miles(tg.sap) + '</td><td class="n">' + miles(tg.muro) + '</td>' +
+        '<td class="n">' + miles(tg.tolva) + '</td><td class="n">' + miles(tg.voleo) + '</td>' +
+        '<td class="n">' + miles(tg.consumo) + '</td>' +
+        '<td class="n' + (Math.abs(tg.diferencia) >= 1 ? ' mal' : '') + '">' + miles(tg.diferencia) + '</td>' +
+        '</tr></tfoot></table></div>';
+
+    document.getElementById('res-bodegas').textContent =
+        vistos.length + ' bodega(s) · ' +
+        vistos.filter(g => Math.abs(g.totales.diferencia) >= 1).length + ' con diferencia · ' +
+        D.generado;
+}
+
+const tarjeta = (color, valor, rotulo, sub) =>
+    '<div class="kpi-card ' + color + '"><div class="kpi-label">' + rotulo + '</div>' +
+    '<div class="kpi-value' + (color === 'red' ? ' mal' : '') + '">' + valor + '</div>' +
+    '<div class="kpi-sub">' + sub + '</div></div>';
+
+/* ══ Pintado: consumo por piscina ═════════════════════════════════════ */
+/** Hasta que dia alimentado alcanza lo bajado de SAP, y hasta que fecha de
+ *  registro. Se toma el mayor de las dos mitades a proposito: calculado solo con
+ *  los movimientos de UNA finca, una finca a la que no le postean nada sale como
+ *  'sin bajar' cuando el dato si esta bajado y lo que falta es el posteo. */
+function topeSap() {
+    const a = (P && P.ultimaSap) || '', b = (G && G.ultimaSap) || '';
+    const c = (P && P.ultimoRegistro) || '', d = (G && G.ultimoRegistro) || '';
+    return { dia: a > b ? a : b, registro: c > d ? c : d };
+}
+
+function pintarPiscinas() {
+    const caja = document.getElementById('scroll-piscinas');
+    const dia    = document.getElementById('p-dia').value;
+    const quiere = document.getElementById('p-estado').value;
+    const tope   = topeSap();
+    const num = (v, mal) => '<td class="n' + (mal && Math.abs(v) >= 1 ? ' mal' : '') + '">' + miles(v) + '</td>';
+
+    /* ── Mitad izquierda: la finca elegida, dia a dia ──────────────── */
+    let izq;
+    const vistas = P ? P.filas.filter(f =>
+        (!dia || f.dia === dia) &&
+        (!quiere ? true : quiere === 'dif' ? f.estado !== 'cuadra' : f.estado === quiere)) : [];
+    let diasVistos = [];
+    if (!P) {
+        izq = '<div class="vel">Elige una finca arriba para verla día a día ' +
+              'y bajar al detalle por piscina.</div>';
+    } else {
+        diasVistos = P.dias.filter(d => !dia || d.dia === dia);
+        izq =
+            '<div class="tabla-caja"><table id="tbl-dias">' +
+            '<thead><tr><th class="izq flex">DÍA</th><th>PISCINAS</th><th>AP1<br>kg</th>' +
+            '<th>SAP<br>kg</th><th>DIFERENCIA</th><th>SIN CUADRAR</th></tr></thead><tbody>' +
+            (diasVistos.length ? diasVistos.map(d =>
+                '<tr class="clic' + (d.dia === dia ? ' sel' : '') + '" onclick="verDia(\'' + d.dia + '\')">' +
+                '<td class="izq flex">' + fechaLarga(d.dia) + '</td>' +
+                '<td class="n">' + d.piscinas + '</td>' +
+                num(d.ap1) + num(d.sap) + num(d.diferencia, true) +
+                '<td class="n' + (d.malas ? ' mal' : '') + '">' +
+                  ((tope.dia && d.dia > tope.dia) ? '<span class="marca gris">sin bajar</span>'
+                              : (d.malas || '—')) + '</td></tr>').join('')
+             : '<tr><td colspan="6" class="vacio">Sin consumos en el rango.</td></tr>') +
+            '</tbody><tfoot><tr><td class="izq flex">TOTAL (' + diasVistos.length + ' días)</td>' +
+            '<td class="n">' + new Set(vistas.map(f => f.finca + '/' + f.piscina)).size + '</td>' +
+            '<td class="n">' + miles(diasVistos.reduce((s, d) => s + d.ap1, 0)) + '</td>' +
+            '<td class="n">' + miles(diasVistos.reduce((s, d) => s + d.sap, 0)) + '</td>' +
+            '<td class="n' + (Math.abs(diasVistos.reduce((s, d) => s + d.diferencia, 0)) >= 1 ? ' mal' : '') + '">' +
+              miles(diasVistos.reduce((s, d) => s + d.diferencia, 0)) + '</td>' +
+            '<td class="n">' + diasVistos.reduce((s, d) => s + d.malas, 0) + '</td>' +
+            '</tr></tfoot></table></div>';
+    }
+
+    /* ── Mitad derecha: todas las fincas, dia a dia ────────────────── */
+    const der = pintarGlobal(dia, num);
+
+    /* ── Abajo, a lo ancho: el detalle por piscina ─────────────────── */
+    const porDia = {};
+    for (const f of vistas) (porDia[f.dia] || (porDia[f.dia] = [])).push(f);
+    const cuerpo = Object.keys(porDia).sort((a, b) => b.localeCompare(a)).map(d => {
+        const rs = porDia[d].slice().sort((a, b) => a.diferencia - b.diferencia ||
+                                                    a.piscina.localeCompare(b.piscina));
+        const tA = rs.reduce((s, x) => s + x.ap1, 0), tS = rs.reduce((s, x) => s + x.sap, 0);
+        const malas = rs.filter(x => x.estado !== 'cuadra').length;
+        return '<tbody>' +
+            '<tr class="cab"><td colspan="10">' + fechaLarga(d) +
+              '<span class="bod">' + new Set(rs.map(x => x.piscina)).size + ' piscinas</span>' +
+              (malas ? '<span class="err">' + malas + ' sin cuadrar</span>' : '') + '</td></tr>' +
+            rs.map(x => {
+                const [cl, tx] = ETIQUETAS[x.estado] || ['', x.estado];
+                const ds = x.docs || [];
+                const doc = ds.length ? ds.map(z => esc(z.doc) +
+                        (z.clase === CLASE_ANULACION ? ' <i>anul.</i>' : '')).join('<br>') : '—';
+                const pos = ds.length ? ds.map(z => esc(z.pos)).join('<br>') : '—';
+                return '<tr><td>' + esc(x.piscina) + '</td><td class="cod">' + esc(x.numeroCiclo) +
+                    '</td><td class="cod">' + (x.orden ? esc(x.orden) : '<i>sin orden</i>') +
+                    '</td><td class="cod">' + doc + '</td><td class="cod n">' + pos +
+                    '</td><td class="flex">' + esc(x.producto) + '</td>' +
+                    num(x.ap1) + num(x.sap) + num(x.diferencia, true) +
+                    '<td><span class="marca ' + cl + '">' + esc(tx) + '</span></td></tr>';
+            }).join('') +
+            '<tr class="tot"><td colspan="6">TOTAL ' + ddmm(d) + ':</td>' +
+              num(tA) + num(tS) + num(tS - tA, true) + '<td></td></tr>' +
+            '</tbody>';
+    }).join('') || '<tbody><tr><td colspan="10" class="vacio">' +
+        (P ? 'Nada que mostrar con ese filtro.' : 'Elige una finca para ver sus piscinas.') +
+        '</td></tr></tbody>';
+
+    const vA = vistas.reduce((s, f) => s + f.ap1, 0), vS = vistas.reduce((s, f) => s + f.sap, 0);
+    const fallaron = [...new Set(((P && P.resumen.fallaron) || []).concat((G && G.fallaron) || []))];
+
+    caja.innerHTML =
+        (fallaron.length ?
+          '<div class="alarma"><b>No cargó: ' + esc(fallaron.join(', ')) + '.</b> ' +
+          'Lo suyo sale en cero, así que <b>este cuadre está incompleto</b>. ' +
+          'Vuelve a pulsar Actualizar antes de reclamar nada.</div>' : '') +
+        '<div class="mitades">' +
+          '<div class="mitad"><h3 class="titulo-mitad">' + selectorFinca() +
+            '<span>día a día</span></h3>' + izq + '</div>' +
+          '<div class="mitad"><h3 class="titulo-mitad">Todas las fincas' +
+            '<span>' + (G ? G.fincas + ' fincas, por día' : 'por día') + '</span></h3>' +
+            der + '</div>' +
+        '</div>' +
+        '<div class="tabla-caja"><table id="tbl-piscinas">' +
+        '<thead><tr><th class="izq">PISCINA</th><th>CICLO</th><th>ORDEN DE CONTROL</th>' +
+        '<th>DOCUMENTO</th><th>POS</th>' +
+        '<th class="izq flex">PRODUCTO</th><th>AP1<br>kg</th><th>SAP<br>kg</th><th>DIFERENCIA</th>' +
+        '<th>ESTADO</th></tr></thead>' + cuerpo +
+        '<tfoot><tr><td colspan="6">TOTAL GENERAL (' + vistas.length + ' filas)</td>' +
+        '<td class="n">' + miles(vA) + '</td><td class="n">' + miles(vS) + '</td>' +
+        '<td class="n' + (Math.abs(vS - vA) >= 1 ? ' mal' : '') + '">' + miles(vS - vA) + '</td>' +
+        '<td></td></tr></tfoot></table></div>';
+
+    // Hasta donde llega lo bajado de SAP. Sin esto, un movimiento contabilizado
+    // despues de la ultima bajada parece un faltante y no lo es.
+    const reg = tope.registro;
+    document.getElementById('res-piscinas').innerHTML =
+        esc(P ? ((P.fincaNombre || P.finca) + ' · ' + diasVistos.length + ' día(s) · ' +
+                 vistas.length + ' fila(s) · ' +
+                 vistas.filter(f => f.estado !== 'cuadra').length + ' sin cuadrar')
+              : (G ? G.fincas + ' fincas · ' + G.dias.length + ' día(s)' : '')) +
+        ' · <b title="Lo contabilizado en SAP después de esta fecha todavía no está aquí">' +
+        'SAP bajado hasta ' + (reg ? fechaLarga(reg) : '—') + '</b>' +
+        ' · ' + esc((P && P.generado) || (G && G.generado) || '');
+}
+
+/** El selector de finca, dentro de la propia tabla. Se repinta con ella, asi que
+ *  la finca elegida se guarda aparte y las opciones se arman cada vez. */
+function selectorFinca() {
+    const lista = (G && G.lista) || (D ? D.grupos.map(g => [g.cod, g.nombre]) : []);
+    return '<select class="sel-mitad" onchange="elegirFinca(this.value)">' +
+        '<option value="">Elige una finca…</option>' +
+        lista.map(([v, t]) => '<option value="' + esc(v) + '"' +
+            (v === fincaElegida ? ' selected' : '') + '>' + esc(t) + '</option>').join('') +
+        '</select>';
+}
+
+function elegirFinca(cod) {
+    if (cod === fincaElegida) return;
+    fincaElegida = cod;
+    cargarPiscinas(false);
+}
+
+/** La mitad derecha: el cuadre de todas las fincas, un renglon por dia.
+ *  Un dia que no cuadra se despliega y dice QUE fincas lo descuadran. */
+function pintarGlobal(dia, num) {
+    const TOPE_SAP = topeSap().dia;
+    if (!G) return '<div class="vel">Pulsa Actualizar para traer el cuadre de todas las fincas.</div>';
+    const ds = G.dias.filter(d => !dia || d.dia === dia);
+    if (!ds.length) return '<div class="vel">Sin consumos en el rango.</div>';
+    return '<div class="tabla-caja"><table id="tbl-global">' +
+        '<thead><tr><th class="izq flex">DÍA</th><th>FINCAS</th><th>AP1<br>kg</th>' +
+        '<th>SAP<br>kg</th><th>DIFERENCIA</th><th>SIN CUADRAR</th></tr></thead>' +
+        ds.map(d => {
+            const abierto = GL_ABIERTOS.has(d.dia);
+            return '<tbody>' +
+            '<tr class="clic' + (d.dia === dia ? ' sel' : '') + '" onclick="verDiaGlobal(\'' + d.dia + '\')">' +
+            '<td class="izq flex">' +
+              (d.malas.length ? '<span class="flecha">' + (abierto ? '▾' : '▸') + '</span>'
+                              : '<span class="flecha"> </span>') +
+              fechaLarga(d.dia) + '</td>' +
+            '<td class="n">' + d.fincas + '</td>' +
+            num(d.ap1) + num(d.sap) + num(d.diferencia, true) +
+            '<td class="n' + (d.malas.length ? ' mal' : '') + '">' +
+              ((TOPE_SAP && d.dia > TOPE_SAP) ? '<span class="marca gris">sin bajar</span>'
+                          : (d.malas.length || '—')) + '</td></tr>' +
+            (abierto ? d.malas.map(f =>
+                '<tr class="hijo clic" onclick="verFinca(\'' + f.cod + '\')" ' +
+                'title="Abrir ' + esc(f.nombre) + ' en la tabla de la izquierda">' +
+                '<td class="izq flex">' + esc(f.nombre) + '</td><td class="cod n">' + f.cod + '</td>' +
+                num(f.ap1) + num(f.sap) + num(f.diferencia, true) + '<td></td></tr>').join('') : '') +
+            '</tbody>';
+        }).join('') +
+        '<tfoot><tr><td class="izq flex">TOTAL (' + ds.length + ' días)</td>' +
+        '<td class="n">' + G.fincas + '</td>' +
+        '<td class="n">' + miles(ds.reduce((s, d) => s + d.ap1, 0)) + '</td>' +
+        '<td class="n">' + miles(ds.reduce((s, d) => s + d.sap, 0)) + '</td>' +
+        '<td class="n' + (Math.abs(ds.reduce((s, d) => s + d.diferencia, 0)) >= 1 ? ' mal' : '') + '">' +
+          miles(ds.reduce((s, d) => s + d.diferencia, 0)) + '</td>' +
+        '<td class="n">' + ds.reduce((s, d) => s + d.malas.length, 0) + '</td>' +
+        '</tr></tfoot></table></div>';
+}
+
+const GL_ABIERTOS = new Set();
+
+/** Clic en un dia del cuadre global: se despliegan las fincas que lo descuadran. */
+function verDiaGlobal(d) {
+    if (GL_ABIERTOS.has(d)) GL_ABIERTOS.delete(d); else GL_ABIERTOS.add(d);
+    pintarPiscinas();
+}
+
+/** Clic en una finca del desglose: se carga en la mitad izquierda, con su detalle. */
+function verFinca(cod) {
+    elegirFinca(cod);
+}
+
+/** Clic en un dia de la tabla de arriba: el detalle se queda en ese dia. */
+function verDia(d) {
+    const sel = document.getElementById('p-dia');
+    sel.value = (sel.value === d) ? '' : d;
+    pintarPiscinas();
+}
+
+</script>
+<script>
+"use strict";
+
+/* ══ Carga ════════════════════════════════════════════════════════════ */
+let cargando = false;
+
+async function conSesion(fn, caja) {
+    if (cargando) return;
+    cargando = true;
+    const el = document.getElementById(caja);
+    el.classList.add('cargando');
+    document.getElementById('btn-refrescar').disabled = true;
+    try {
+        await fn();
+        aviso('');
+    } catch (e) {
+        if (e instanceof SesionCaducada) {
+            // El token de AP1 caduca; que la pagina se quede en blanco sin decir por que
+            // es la peor manera de enterarse.
+            pintarSesion(false);
+            document.getElementById('login-status').textContent =
+                '⚠ La sesión caducó. Vuelve a ingresar.';
+            aviso('La sesión de AP1 caducó. Vuelve a iniciar sesión.', true);
+        } else {
+            aviso('No se pudo consultar: ' + e.message, true);
+            el.innerHTML = '<div class="vel">No se pudo consultar: ' + esc(e.message) + '</div>';
+        }
+    } finally {
+        cargando = false;
+        el.classList.remove('cargando');
+        document.getElementById('btn-refrescar').disabled = false;
+    }
+}
+
+async function cargar(forzar) {
+    if (!getToken()) return;
+    if (D && !forzar) return pintarBodegas();
+    await conSesion(async () => {
+        aviso('Consultando AP1 y el saldo de SAP. Suele tardar medio minuto.');
+        D = await recolectar();
+        llenarSelector('f-finca', D.grupos.map(g => [g.cod, g.nombre]));
+        pintarBodegas();
+        // La otra pantalla cuelga del mismo dia: se deja lista pero no se pide sola.
+        // Por defecto se mira el ultimo dia que SAP ya tiene bajado: pedir uno mas
+        // nuevo saca todas las piscinas en cero y parece un faltante que no es.
+        for (const id of ['p-desde', 'p-hasta']) document.getElementById(id).max = D.fecha;
+        if (!rangoElegido) {
+            // Por defecto, el mes en curso hasta el ultimo dia que SAP ya tiene bajado.
+            const fin = (D.ultimaSap && D.ultimaSap < D.ayer) ? D.ultimaSap : D.ayer;
+            document.getElementById('p-desde').value = fin.slice(0, 8) + '01';
+            document.getElementById('p-hasta').value = fin;
+        }
+    }, 'scroll-bodegas');
+}
+
+async function cargarPiscinas(forzar) {
+    if (!getToken()) return;
+    const cod   = fincaElegida;
+    const desde = document.getElementById('p-desde').value;
+    const hasta = document.getElementById('p-hasta').value;
+    if (!desde || !hasta || desde > hasta)
+        return aviso('El rango de fechas no es válido.', true);
+
+    // Lo que hubiera de otra finca, o de otro rango, ya no vale: se descarta ANTES
+    // de decidir si hay que pedir algo. Si no, quitar la finca dejaba la tabla
+    // pintada con la anterior y el selector decia otra cosa.
+    if (P && (P.finca !== cod || P.desde !== desde || P.hasta !== hasta)) P = null;
+
+    const globalVale = G && G.desde === desde && G.hasta === hasta && !forzar;
+    const fincaVale  = !cod || (P && !forzar);
+    if (globalVale && fincaVale) return pintarPiscinas();
+
+    await conSesion(async () => {
+        const lista = (G && G.lista) || (D ? D.grupos.map(g => [g.cod, g.nombre]) : []);
+        const nombre = (lista.find(x => x[0] === cod) || [cod, cod])[1];
+        // El cuadre global es barato (ata por bodega, no por ciclo), asi que se
+        // trae siempre: es la mitad que dice en que finca hay que mirar.
+        if (!globalVale) {
+            aviso('Cuadrando todas las fincas, día a día, del ' + fechaLarga(desde) +
+                  ' al ' + fechaLarga(hasta) + '…');
+            G = await recolectarGlobal(desde, hasta);
+            const sel = document.getElementById('p-dia'), tenia = sel.value;
+            sel.innerHTML = '<option value="">Todo el rango</option>' +
+                G.dias.map(d => '<option value="' + d.dia + '">' + fechaLarga(d.dia) +
+                                '</option>').join('');
+            if ([...sel.options].some(o => o.value === tenia)) sel.value = tenia;
+            pintarPiscinas();
+        }
+        if (cod && !fincaVale) {
+            aviso('Cruzando ' + nombre + ' piscina por piscina…');
+            P = await recolectarPiscinas(desde, hasta, cod);
+            P.fincaNombre = nombre;
+        }
+        pintarPiscinas();
+    }, 'scroll-piscinas');
+}
+
+function llenarSelector(id, pares, vacio) {
+    const s = document.getElementById(id), tenia = s.value;
+    s.innerHTML = '<option value="">' + (vacio || 'Todas') + '</option>' +
+        pares.map(([v, t]) => '<option value="' + esc(v) + '">' + esc(t) + '</option>').join('');
+    if ([...s.options].some(o => o.value === tenia)) s.value = tenia;
+}
+
+/* ══ Pantallas ════════════════════════════════════════════════════════ */
+let pantalla = 'bodegas';
+function setTab(cual) {
+    pantalla = cual;
+    for (const t of ['bodegas', 'piscinas']) {
+        document.getElementById('screen-' + t).classList.toggle('active', t === cual);
+        document.getElementById('tab-' + t).classList.toggle('active', t === cual);
+    }
+    const u = new URL(location.href);
+    if (cual === 'piscinas') u.searchParams.set('vista', 'piscinas');
+    else u.searchParams.delete('vista');
+    history.replaceState(null, '', u);
+    if (cual === 'piscinas' && !G && getToken()) cargarPiscinas();
+}
+
+/* ══ Excel ════════════════════════════════════════════════════════════ */
+function exportar(cual) {
+    if (cual === 'bodegas') {
+        if (!D) return alert('Todavía no hay datos.');
+        const dm = ddmm(D.pendiente);
+        const aoa = [['CONTROL DE BODEGAS DE PRODUCCIÓN'],
+            [fechaLarga(D.fecha) + ' ' + D.generado.split(' ').pop()],
+            [D.yaEnSap
+                ? 'DIFERENCIA = SAP - (MURO + TOLVA + VOLEO). Pasadas las 23:30 el consumo del '
+                  + fechaLarga(D.ayer) + ' ya se fue a SAP y no entra en la resta.'
+                : 'DIFERENCIA = SAP - (MURO + TOLVA + VOLEO + CONSUMO del ' + fechaLarga(D.ayer)
+                  + '), que SAP aún no ha dado de baja.'], [],
+            ['CÓDIGO', 'PRODUCTO', 'SAP', 'MURO', 'TOLVA', 'VOLEO', 'CONSUMO AP1 ' + dm,
+             'DIFERENCIA']];
+        for (const g of D.grupos) {
+            aoa.push([g.nombre + '  (' + g.bodega + ')']);
+            for (const f of g.filas)
+                aoa.push([f.codigo, f.producto, f.sap, f.muro, f.tolva, f.voleo, f.consumo,
+                          f.diferencia]);
+            const t = g.totales;
+            aoa.push(['TOTALES:', '', t.sap, t.muro, t.tolva, t.voleo, t.consumo, t.diferencia]);
+            aoa.push([]);
+        }
+        bajar(aoa, 'Control de bodegas', 'control_bodegas_' + D.fecha.replace(/-/g, '') + '.xlsx',
+              [12, 42, 12, 12, 12, 11, 17, 13]);
+    } else {
+        if (!P && !G) return alert('Todavía no hay datos.');
+        const R = P || G;
+        const TS = topeSap().dia;
+        const aoa = [['CONSUMO DE BALANCEADO — AP1 contra SAP'],
+            ['del ' + fechaLarga(R.desde) + ' al ' + fechaLarga(R.hasta)], []];
+        // Primero el cuadre global: es la mitad que dice donde mirar.
+        if (G) {
+            aoa.push(['TODAS LAS FINCAS, DÍA A DÍA'],
+                     ['DÍA', 'FINCAS', '', '', '', '', '', 'AP1 kg', 'SAP kg', 'DIFERENCIA',
+                      'SIN CUADRAR']);
+            for (const d of G.dias) {
+                aoa.push([d.dia, d.fincas, '', '', '', '', '', d.ap1, d.sap, d.diferencia,
+                          (TS && d.dia > TS) ? 'sin bajar de SAP' : d.malas.length]);
+                for (const f of d.malas)
+                    aoa.push(['', '   ' + f.nombre, f.cod, '', '', '', '', f.ap1, f.sap,
+                              f.diferencia, '']);
+            }
+            aoa.push([]);
+        }
+        if (P) {
+            aoa.push([(P.fincaNombre || P.finca).toUpperCase() + ', DÍA A DÍA'],
+                     ['DÍA', 'PISCINAS', '', '', '', '', '', 'AP1 kg', 'SAP kg', 'DIFERENCIA',
+                      'SIN CUADRAR']);
+            for (const d of P.dias)
+                aoa.push([d.dia, d.piscinas, '', '', '', '', '', d.ap1, d.sap,
+                          d.diferencia, (TS && d.dia > TS) ? 'sin bajar de SAP' : d.malas]);
+            aoa.push([], ['DÍA', 'PISCINA', 'CICLO', 'ORDEN DE CONTROL', 'DOCUMENTO', 'POS',
+                          'PRODUCTO', 'AP1 kg', 'SAP kg', 'DIFERENCIA', 'ESTADO']);
+            for (const f of P.filas) {
+                const ds = f.docs || [];
+                aoa.push([f.dia, f.piscina, f.ciclo, f.orden,
+                          ds.map(z => z.doc).join(' / '), ds.map(z => z.pos).join(' / '),
+                          f.producto, f.ap1, f.sap, f.diferencia,
+                          (ETIQUETAS[f.estado] || ['', f.estado])[1]]);
+            }
+        }
+        bajar(aoa, 'Balanceado', 'consumo_balanceado_' + (P ? P.finca + '_' : 'global_') +
+              R.desde.replace(/-/g, '') + '_' + R.hasta.replace(/-/g, '') + '.xlsx',
+              [12, 20, 16, 17, 14, 6, 38, 12, 12, 13, 22]);
+    }
+}
+
+function bajar(aoa, hoja, nombre, anchos) {
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    ws['!cols'] = anchos.map(w => ({ wch: w }));
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, hoja);
+    XLSX.writeFile(wb, nombre);
+}
+
+/* ══ Arranque ═════════════════════════════════════════════════════════ */
+document.getElementById('f-finca').onchange = pintarBodegas;
+document.getElementById('f-solo').onchange = pintarBodegas;
+document.getElementById('p-estado').onchange = pintarPiscinas;
+document.getElementById('p-dia').onchange = pintarPiscinas;
+for (const id of ['p-desde', 'p-hasta'])
+    document.getElementById(id).onchange = () => { rangoElegido = true; cargarPiscinas(true); };
+
+(function arrancar() {
+    const hoy = iso(new Date());
+    document.getElementById('p-desde').value = hoy.slice(0, 8) + '01';
+    document.getElementById('p-hasta').value = sumaDias(hoy, -1);
+    for (const id of ['p-desde', 'p-hasta']) document.getElementById(id).max = hoy;
+    if (new URLSearchParams(location.search).get('vista') === 'piscinas') setTab('piscinas');
+    if (getToken()) { pintarSesion(true); cargar(true); }
+    else pintarSesion(false);
+})();
+</script>
+</body>
+</html>
